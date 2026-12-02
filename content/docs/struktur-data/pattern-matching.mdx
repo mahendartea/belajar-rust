@@ -99,9 +99,9 @@ fn main() {
 
 Karena `bentuk` dicocokkan melalui `&bentuk`, field `pusat` dan `jari` otomatis menjadi referensi. Alternatifnya, pola `Some(ref s)` membuat binding `s` bertipe referensi saat nilai dicocokkan berdasarkan nilai.
 
-## if let, while let, dan let else
+## if let, while let, let else, dan let chains
 
-Ketika hanya satu kasus yang menarik, `match` terasa berlebihan. `if let` menangani satu pola, `while let` mengulang selama pola masih cocok, dan `let else` keluar lebih awal jika pola tidak cocok.
+Ketika hanya satu kasus yang menarik, `match` terasa berlebihan. `if let` menangani satu pola, `while let` mengulang selama pola masih cocok, dan `let else` keluar lebih awal jika pola tidak cocok. Pada Rust edisi 2024 (mulai Rust 1.88), Anda juga dapat merangkai beberapa kondisi `if let` atau `while let` memakai `&&` (*let chains*).
 
 ```rust title="src/main.rs"
 fn bagi(a: i32, b: i32) -> Option<i32> {
@@ -116,8 +116,8 @@ fn nama_depan(nama: Option<&str>) -> &str {
 }
 
 fn main() {
-    if let Some(hasil) = bagi(10, 2) {
-        println!("hasil: {}", hasil);
+    if let Some(hasil) = bagi(10, 2) && hasil > 3 {
+        println!("hasil lebih dari tiga: {}", hasil);
     }
     let mut tumpukan = vec![1, 2, 3];
     while let Some(atas) = tumpukan.pop() {
@@ -128,7 +128,7 @@ fn main() {
 }
 ```
 
-`if let` tidak mengharuskan cabang `else`, tetapi Anda kehilangan jaminan kelengkapan dari `match`. `while let` cocok untuk mengosongkan koleksi satu per satu. `let else` (Rust 2021) memakai blok `else` yang wajib mengalihkan kendali, misalnya dengan `return`, `break`, atau `panic!`. Gunakan `match` ketika semua kemungkinan perlu ditangani, dan `if let` ketika hanya satu kasus yang relevan.
+`if let` tidak mengharuskan cabang `else`, tetapi Anda kehilangan jaminan kelengkapan dari `match`. `while let` cocok untuk mengosongkan koleksi satu per satu. `let else` (stabil sejak Rust 1.65) memakai blok `else` yang wajib mengalihkan kendali, misalnya dengan `return`, `break`, atau `panic!`. Gabungan `if let ... && ...` menghindari blok bersarang saat mengecek beberapa `Option` atau `Result` sekaligus. Gunakan `match` ketika semua kemungkinan perlu ditangani, dan `if let` ketika hanya satu kasus yang relevan.
 
 ## Studi Kasus: Command Handler
 
@@ -170,7 +170,7 @@ Fungsi `parse` mengembalikan `Option<Perintah>`; operator `?` langsung mengembal
 - `match` harus lengkap; compiler menolak pola yang belum mencakup semua kemungkinan.
 - Pola mendukung literal, range `..=`, alternatif `|`, binding `@`, dan guard `if`.
 - Struct, tuple, dan enum dapat dibongkar sekaligus, termasuk yang bersarang.
-- `if let` menangani satu kasus, `while let` mengulang, dan `let else` keluar lebih awal.
+- `if let` menangani satu kasus, `while let` mengulang, `let else` keluar lebih awal, dan `let` chains merangkai pola dengan `&&`.
 - Urutan cabang menentukan pola mana yang dipilih lebih dahulu.
 
 ## Latihan

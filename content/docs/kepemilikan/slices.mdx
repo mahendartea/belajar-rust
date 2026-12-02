@@ -119,7 +119,7 @@ fn main() {
 }
 ```
 
-`chunks(2)` membagi data menjadi potongan berukuran dua tanpa tumpang tindih, sedangkan `windows(2)` menggeser jendela satu elemen sehingga potongan saling tumpang tindih. Keduanya mengembalikan iterator, jadi Anda bisa memakainya dalam `for`.
+`chunks(2)` membagi data menjadi potongan berukuran dua tanpa tumpang tindih, sedangkan `windows(2)` menggeser jendela satu elemen sehingga potongan saling tumpang tindih. Sejak Rust 1.94, tersedia pula `array_windows::<2>()` yang menghasilkan referensi array tetap `&[T; 2]` agar dapat langsung di-destructure. Semua metode itu mengembalikan iterator, jadi Anda bisa memakainya dalam `for`.
 
 ## Memotong String dengan Aman
 

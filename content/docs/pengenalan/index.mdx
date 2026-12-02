@@ -35,6 +35,7 @@ Rust dimulai pada tahun 2006 sebagai proyek pribadi Graydon Hoare. Mozilla kemud
 - **2009–2010** — Mozilla mulai mendukung proyek ini secara resmi.
 - **15 Mei 2015** — Rust 1.0 dirilis, menandai janji kompatibilitas ke belakang (backward compatibility).
 - **2021** — Rust Foundation dibentuk untuk mengelola bahasa, ekosistem, dan merek Rust secara netral.
+- **2025** — Rust 2024 Edition dirilis bersama Rust 1.85, menyempurnakan ergonomi async, lifetime, dan keamanan FFI.
 
 Sejak 1.0, setiap rilis stabil berusaha menjaga kode lama tetap dapat dikompilasi. Inilah alasan banyak perusahaan berani memakai Rust untuk proyek jangka panjang.
 
@@ -46,27 +47,27 @@ Rust dikenal karena tiga janji yang saling menopang. Ketiganya menjadi alasan ut
 2. **Performa setara C dan C++.** Karena tidak ada runtime berat dan tidak ada GC, biaya abstraksi (zero-cost abstraction) dapat dicapai. Iterator dan generic dirancang agar hasil kompilasinya seefisien kode manual.
 3. **Konkurensi yang aman.** Aturan kepemilikan diperiksa juga pada thread. Compiler menolak program yang berpotensi mengalami data race, sehingga banyak bug konkurensi berubah menjadi kesalahan kompilasi.
 
-Contoh berikut menjalankan pekerjaan di thread terpisah dengan memindahkan (move) data ke dalamnya. Compiler menjamin data tersebut tidak dipakai lagi di thread utama secara bersamaan.
+Contoh berikut menjalankan pekerjaan di thread terpisah dengan memindahkan (move) kepemilikan `data` ke dalamnya. Compiler menjamin thread utama tidak dapat lagi mengakses `data` setelah dipindahkan.
 
 ```rust title="thread_aman.rs"
 use std::thread;
 
 fn main() {
     let data = vec![1, 2, 3, 4, 5];
-    let total: i32 = data.iter().sum();
+    let jumlah = data.len();
 
-    let pekerja = thread::spawn(move || total * 2);
+    let pekerja = thread::spawn(move || data.iter().sum::<i32>() * 2);
     let hasil = pekerja.join().unwrap();
 
-    println!("Total: {total}, dua kali lipat: {hasil}");
+    println!("Jumlah elemen: {jumlah}, dua kali total: {hasil}");
 }
 ```
 
 ```text
-Total: 15, dua kali lipat: 30
+Jumlah elemen: 5, dua kali total: 30
 ```
 
-Kata kunci `move` memindahkan kepemilikan `total` ke closure. Setelah itu thread utama tidak boleh menyentuhnya, dan aturan ini ditegakkan oleh compiler, bukan oleh disiplin programmer.
+Kata kunci `move` memindahkan kepemilikan `data` (`Vec<i32>`) ke closure, sedangkan `jumlah` yang bertipe `usize` sudah disalin sebelumnya. Setelah dipindahkan, thread utama tidak boleh menyentuh `data`, dan aturan ini ditegakkan oleh compiler, bukan oleh disiplin programmer.
 
 Adopsi Rust pun meluas ke lapisan sistem yang menuntut keandalan tinggi:
 

@@ -52,7 +52,7 @@ masih memiliki Sari
 
 Kemampuan closure saat dipanggil dijelaskan oleh tiga trait. `Fn` meminjam lingkungan secara tetap dan dapat dipanggil berkali-kali. `FnMut` meminjam secara mutable dan juga dapat dipanggil berkali-kali, tetapi membutuhkan binding `mut`. `FnOnce` mengambil kepemilikan nilai yang ditangkap dan hanya dapat dipanggil sekali.
 
-Closure yang hanya membaca memenuhi ketiganya, closure yang mengubah memenuhi `FnMut` dan `FnOnce`, sedangkan closure yang memindahkan nilai keluar hanya memenuhi `FnOnce`.
+Closure yang hanya membaca memenuhi ketiganya, closure yang mengubah memenuhi `FnMut` dan `FnOnce`, sedangkan closure yang memindahkan nilai keluar hanya memenuhi `FnOnce`. Sejak Rust 1.85 (edisi 2024), tersedia pula closure asinkron `async || { ... }` yang memenuhi trait `AsyncFn`, `AsyncFnMut`, dan `AsyncFnOnce`.
 
 ```rust title="src/main.rs"
 fn main() {

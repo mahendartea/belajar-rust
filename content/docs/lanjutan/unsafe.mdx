@@ -20,7 +20,7 @@ Rust membatasi `unsafe` pada lima operasi berikut:
 
 1. Melakukan dereference terhadap raw pointer.
 2. Memanggil fungsi atau method yang ditandai `unsafe`.
-3. Mengakses atau mengubah variabel `static mut`.
+3. Mengakses atau mengubah variabel `static mut` (pada Rust 2024, membuat referensi `&` atau `&mut` ke `static mut` dilarang; gunakan `Mutex`, atomik, atau raw pointer `&raw const`/`&raw mut`).
 4. Mengimplementasikan trait `unsafe`.
 5. Mengakses field dari `union`.
 
@@ -92,14 +92,14 @@ fn main() {
 }
 ```
 
-Dokumentasi `# Safety` bukan formalitas. Ia adalah bagian dari API dan harus diperbarui ketika prasyarat berubah. Pemanggil yang melanggar kontrak bertanggung jawab atas perilaku yang tidak terdefinisi.
+Dokumentasi `# Safety` bukan formalitas. Ia adalah bagian dari API dan harus diperbarui ketika prasyarat berubah. Pemanggil yang melanggar kontrak bertanggung jawab atas perilaku yang tidak terdefinisi. Pada Rust edisi 2024, lint `unsafe_op_in_unsafe_fn` aktif secara bawaan sehingga operasi berbahaya di dalam `unsafe fn` tetap harus dibungkus blok `unsafe { ... }` seperti contoh `ambil_tanpa_cek` di atas.
 
-## extern "C" dan FFI
+## unsafe extern "C" dan FFI
 
-Foreign Function Interface (FFI) memungkinkan Rust memanggil kode dari bahasa lain. Fungsi eksternal dideklarasikan dalam blok `extern "C"` dan umumnya dipanggil dalam `unsafe`.
+Foreign Function Interface (FFI) memungkinkan Rust memanggil kode dari bahasa lain. Pada Rust edisi 2024, blok fungsi eksternal wajib ditulis sebagai `unsafe extern "C"`. Di dalamnya, setiap fungsi dianggap `unsafe` secara default kecuali ditandai secara eksplisit sebagai `safe fn` bila memang tidak memiliki prasyarat keselamatan.
 
 ```rust title="src/main.rs"
-use std::os::raw::c_int;
+use std::ffi::c_int;
 
 unsafe extern "C" {
     fn abs(input: c_int) -> c_int;
@@ -112,7 +112,7 @@ fn main() {
 }
 ```
 
-Saat mengekspos fungsi Rust ke C, gunakan `#[no_mangle]` dan `extern "C"` agar nama serta konvensi pemanggilan sesuai. Perhatikan bahwa C tidak memiliki konsep kepemilikan Rust, sehingga Anda perlu merancang API dengan hati-hati.
+Saat mengekspos fungsi Rust ke C di edisi 2024, atribut seperti `no_mangle` wajib dibungkus `unsafe(...)`, yaitu `#[unsafe(no_mangle)]` bersama `extern "C"`, karena benturan nama simbol dapat memicu perilaku tidak terdefinisi. Perhatikan pula bahwa C tidak memiliki konsep kepemilikan Rust, sehingga Anda perlu merancang API dengan hati-hati.
 
 ## unsafe impl Send dan Sync
 
@@ -178,7 +178,7 @@ Sebagian besar aplikasi tidak membutuhkan `unsafe` sama sekali. Ekosistem Rust s
 - `unsafe` membuka lima operasi khusus, tetapi tidak mematikan borrow checker.
 - Raw pointer `*const T` dan `*mut T` memerlukan `unsafe` saat di-dereference.
 - Fungsi `unsafe` wajib mendokumentasikan kontrak keselamatan pada bagian `# Safety`.
-- FFI dengan C memakai `extern "C"` dan pemanggilan dalam blok `unsafe`.
+- FFI dengan C pada Rust 2024 memakai `unsafe extern "C"` dan `#[unsafe(no_mangle)]`.
 - Bungkus operasi berisiko dalam API aman dan tulis komentar `// SAFETY:`.
 
 ## Latihan

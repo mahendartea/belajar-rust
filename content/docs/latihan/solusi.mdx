@@ -8,7 +8,7 @@ Halaman ini menyajikan solusi ringkas untuk latihan pada modul sebelumnya, lalu 
 
 ## Pembahasan Latihan Dasar
 
-### a sampai e: FizzBuzz, Rata-rata, Bentuk, Frekuensi, dan Error
+### Ringkasan Pola Latihan Modul
 
 ```rust title="src/latihan.rs"
 use std::collections::HashMap;
@@ -55,7 +55,7 @@ fn baca_port(path: &str) -> Result<u16, Galat> {
 
 Urutan pola `(0, 0)` pada FizzBuzz harus diperiksa lebih dulu. `rata_rata` mengembalikan `Option` karena slice kosong tidak punya rata-rata. `frekuensi` memakai `entry`, sedangkan `baca_port` memakai `From` agar operator `?` meneruskan error I/O secara otomatis.
 
-### f: Pengujian Fungsi Parse
+### Pengujian Fungsi Parse
 
 ```rust title="src/main.rs"
 fn parse_id(teks: &str) -> Result<u32, String> {
@@ -137,28 +137,56 @@ pub fn simpan(path: &Path, daftar: &[Tugas]) -> Result<(), Error> {
 ```rust title="src/main.rs"
 mod penyimpanan; mod tugas;
 
-use std::{env, path::PathBuf};
+use std::{env, path::PathBuf, process};
 
 fn main() -> Result<(), penyimpanan::Error> {
     let path = PathBuf::from("tugas.json");
     let mut daftar = penyimpanan::muat(&path)?;
     let args: Vec<String> = env::args().skip(1).collect();
     let id = || args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let mut berubah = false;
 
     match args.first().map(String::as_str) {
         Some("tambah") => {
-            let id = tugas::tambah(&mut daftar, args[1..].join(" "));
+            let judul = args[1..].join(" ");
+            if judul.is_empty() {
+                eprintln!("Kesalahan: judul tugas tidak boleh kosong");
+                process::exit(1);
+            }
+            let id = tugas::tambah(&mut daftar, judul);
             println!("Tugas {} ditambahkan", id);
+            berubah = true;
         }
-        Some("selesai") => println!("{}", if tugas::selesai(&mut daftar, id()) { "Selesai" } else { "Tidak ada" }),
-        Some("hapus") => println!("{}", if tugas::hapus(&mut daftar, id()) { "Dihapus" } else { "Tidak ada" }),
-        Some("cari") => for t in &daftar { if t.judul.to_lowercase().contains(&args[1..].join(" ").to_lowercase()) { println!("{} {}", t.id, t.judul); } },
-        _ => for t in &daftar {
-            println!("[{}] {} {}", if t.selesai { "x" } else { " " }, t.id, t.judul);
-        },
+        Some("selesai") => {
+            berubah = tugas::selesai(&mut daftar, id());
+            println!("{}", if berubah { "Selesai" } else { "Tidak ada" });
+        }
+        Some("hapus") => {
+            berubah = tugas::hapus(&mut daftar, id());
+            println!("{}", if berubah { "Dihapus" } else { "Tidak ada" });
+        }
+        Some("cari") => {
+            let kueri = args[1..].join(" ").to_lowercase();
+            for t in &daftar {
+                if t.judul.to_lowercase().contains(&kueri) {
+                    println!("{} {}", t.id, t.judul);
+                }
+            }
+        }
+        Some("daftar") | None => {
+            for t in &daftar {
+                println!("[{}] {} {}", if t.selesai { "x" } else { " " }, t.id, t.judul);
+            }
+        }
+        Some(lain) => {
+            eprintln!("Perintah tidak dikenal: {lain}");
+            process::exit(1);
+        }
     }
 
-    penyimpanan::simpan(&path, &daftar)?;
+    if berubah {
+        penyimpanan::simpan(&path, &daftar)?;
+    }
     Ok(())
 }
 ```

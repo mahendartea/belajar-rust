@@ -50,7 +50,7 @@ opt-level = 3
 lto = true
 ```
 
-Bagian `[package]` mendefinisikan nama, versi, dan edition. Edition adalah aturan sintaks dan semantik bahasa, bukan versi compiler; Rust memiliki edition 2015, 2018, 2021, dan 2024. Bagian `[dependencies]` mencantumkan pustaka dari crates.io, sedangkan `[profile.release]` menyesuaikan optimasi build release.
+Bagian `[package]` mendefinisikan nama, versi, dan edition. Edition adalah aturan sintaks dan semantik bahasa, bukan versi compiler; Rust memiliki edition 2015, 2018, 2021, dan 2024 (bawaan `cargo new` sejak Rust 1.85). Bagian `[dependencies]` mencantumkan pustaka dari crates.io, sedangkan `[profile.release]` menyesuaikan optimasi build release.
 
 Isi `src/main.rs` dapat diganti dengan program berikut.
 
@@ -159,7 +159,7 @@ members = ["app", "kalkulator"]
 resolver = "3"
 ```
 
-Setiap anggota memiliki `Cargo.toml` sendiri. Misalnya `kalkulator/Cargo.toml` berisi `[package]` dengan nama `kalkulator`, sedangkan `app` bergantung padanya melalui `kalkulator = { path = "../kalkulator" }`. Perintah `cargo build` berlaku untuk seluruh workspace, dan `cargo build -p app` membatasi pekerjaan pada satu anggota.
+Nilai `resolver = "3"` adalah pengurai dependensi bawaan edisi 2024 yang turut mempertimbangkan versi minimum Rust (`rust-version`) setiap crate. Setiap anggota memiliki `Cargo.toml` sendiri. Misalnya `kalkulator/Cargo.toml` berisi `[package]` dengan nama `kalkulator`, sedangkan `app` bergantung padanya melalui `kalkulator = { path = "../kalkulator" }`. Perintah `cargo build` berlaku untuk seluruh workspace, dan `cargo build -p app` membatasi pekerjaan pada satu anggota.
 
 Cargo juga menghasilkan dokumentasi dari komentar `///` dan `//!`; `cargo doc --open` membangun dokumentasi HTML untuk proyek beserta dependensinya, lalu membukanya di peramban.
 

@@ -74,7 +74,7 @@ Metode default (default method) adalah implementasi bawaan di dalam trait. Tipe 
 
 ## Trait bound dan impl Trait
 
-Fungsi generik dapat dibatasi dengan ikatan trait (trait bound). Ada dua cara menuliskannya: di dalam kurung sudut seperti `fn cetak<T: Ringkasan>(item: &T)`, atau dengan `impl Trait` seperti `fn cetak(item: &impl Ringkasan)`. Keduanya menerima tipe apa pun yang memenuhi kontrak dan menghasilkan perilaku yang sama. `impl Trait` lebih ringkas untuk satu parameter, sedangkan sintaks kurung sudut lebih jelas ketika tipe yang sama muncul di beberapa posisi. `impl Trait` juga dapat dipakai sebagai tipe kembalian untuk menyembunyikan tipe konkret.
+Fungsi generik dapat dibatasi dengan ikatan trait (trait bound). Ada dua cara menuliskannya: di dalam kurung sudut seperti `fn cetak<T: Ringkasan>(item: &T)`, atau dengan `impl Trait` seperti `fn cetak(item: &impl Ringkasan)`. Keduanya menerima tipe apa pun yang memenuhi kontrak dan menghasilkan perilaku yang sama. `impl Trait` lebih ringkas untuk satu parameter, sedangkan sintaks kurung sudut lebih jelas ketika tipe yang sama muncul di beberapa posisi. `impl Trait` juga dapat dipakai sebagai tipe kembalian (termasuk di dalam trait dan `async fn` pada trait sejak Rust 1.75) untuk menyembunyikan tipe konkret. Pada Rust edisi 2024, kembalian `impl Trait` otomatis menangkap semua parameter lifetime di lingkupnya, atau dapat dibatasi secara eksplisit memakai `use<...>`.
 
 ## Derive dan tipe terkait
 

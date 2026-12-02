@@ -158,11 +158,11 @@ Untuk proyek besar, beberapa package dapat digabung dalam satu workspace. Worksp
 
 ```toml title="Cargo.toml"
 [workspace]
-resolver = "2"
+resolver = "3"
 members = ["aplikasi", "pustaka"]
 ```
 
-Setiap anggota tetap memiliki `Cargo.toml` sendiri. Dependency antar anggota ditulis dengan path menuju direktori package lain, misalnya path `../pustaka` pada package `aplikasi`, sehingga perubahan langsung terlihat tanpa publikasi ke registry.
+`resolver = "3"` adalah pengurai dependensi standar pada Rust edisi 2024. Setiap anggota tetap memiliki `Cargo.toml` sendiri. Dependency antar anggota ditulis dengan path menuju direktori package lain, misalnya path `../pustaka` pada package `aplikasi`, sehingga perubahan langsung terlihat tanpa publikasi ke registry.
 
 ## Ringkasan
 

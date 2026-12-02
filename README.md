@@ -24,7 +24,7 @@ npm start           # jalankan hasil build
 npm run types:check # cek tipe TypeScript
 ```
 
-> Proyek ini membutuhkan Node.js 22 atau lebih baru (Fumadocs 16).
+> Proyek ini membutuhkan Node.js 22 atau lebih baru (Fumadocs 16). Seluruh materi dan contoh kode mengikuti **Rust Edisi 2024** (`rustc 1.85+`).
 
 ## Struktur
 

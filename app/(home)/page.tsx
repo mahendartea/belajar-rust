@@ -20,7 +20,7 @@ const modules = [
     title: 'Pengenalan',
     href: '/docs/pengenalan',
     description: 'Kenali Rust, pasang toolchain, dan tulis program pertama Anda.',
-    pages: 5,
+    pages: 4,
   },
   {
     number: '02',
@@ -351,7 +351,7 @@ export default function HomePage() {
               ia adalah guru yang paling sabar.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
-              {['rustc 1.75+', 'Edisi 2021', 'Cargo', 'Tanpa prasyarat C++'].map((tag) => (
+              {['rustc 1.85+', 'Edisi 2024', 'Cargo', 'Tanpa prasyarat C++'].map((tag) => (
                 <span
                   key={tag}
                   className="inline-flex items-center gap-1.5 rounded-full border bg-fd-card px-3 py-1 text-xs text-fd-muted-foreground"

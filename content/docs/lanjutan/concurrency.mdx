@@ -108,6 +108,18 @@ fn main() {
 
 Jika sebuah thread panic saat memegang lock, mutex menjadi poisoned (teracuni). Pemanggilan `lock` berikutnya mengembalikan `Err`. Anda dapat memilih untuk menangani kondisi itu atau memakai `unwrap` bila panic memang dianggap fatal.
 
+Untuk data global yang hanya perlu diinisialisasi satu kali secara aman lintas thread lalu dibaca terus-menerus, standard library menyediakan `OnceLock` (Rust 1.70) dan `LazyLock` (Rust 1.80) di `std::sync` tanpa memerlukan crate eksternal:
+
+```rust title="src/main.rs"
+use std::sync::LazyLock;
+
+static KONFIG: LazyLock<String> = LazyLock::new(|| String::from("mode-produksi"));
+
+fn main() {
+    println!("Konfigurasi: {}", *KONFIG);
+}
+```
+
 ## Scoped Threads
 
 `thread::scope` memungkinkan thread meminjam data lokal tanpa `move`, karena scope menjamin semua thread selesai sebelum blok berakhir.

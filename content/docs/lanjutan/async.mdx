@@ -145,6 +145,10 @@ async fn main() {
 
 Gunakan async ketika beban didominasi menunggu I/O dan Anda membutuhkan banyak tugas bersamaan. Gunakan thread biasa ketika pekerjaan bersifat CPU-bound (terikat CPU) atau ketika kesederhanaan lebih penting daripada skalabilitas. Async menambah kompleksitas: lifetime pada Future, persyaratan `Send`, dan ekosistem runtime, sehingga untuk program kecil thread sering kali lebih mudah.
 
+## Async di Trait dan Async Closure
+
+Sejak Rust 1.75, Anda dapat langsung menulis `async fn` di dalam definisi `trait` (untuk pemakaian statis/generik) tanpa crate tambahan. Selain itu, Rust edisi 2024 (mulai Rust 1.85) menstabilkan *async closure* (`async || { ... }`) beserta trait `AsyncFn`, `AsyncFnMut`, dan `AsyncFnOnce`, sehingga closure asinkron dapat meminjam referensi dari lingkungannya secara ergonomis.
+
 ## Contoh: Dua Tugas I/O Paralel
 
 Contoh berikut mensimulasikan pengambilan dua URL dengan `tokio::time::sleep`. Tidak ada permintaan jaringan sungguhan, tetapi strukturnya sama dengan kode nyata.

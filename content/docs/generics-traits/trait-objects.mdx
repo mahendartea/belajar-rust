@@ -75,11 +75,13 @@ Pada trait object, tipe konkret baru diketahui saat berjalan. Setiap `Box<dyn Be
 Pengiriman dinamis (dynamic dispatch) biasanya cukup cepat untuk aplikasi sehari-hari. Namun pada loop yang sangat panas, pemanggilan melalui vtable dapat menghalangi inlining dan optimasi lintas fungsi. Ukur dahulu sebelum mengorbankan kesederhanaan desain.
 </Callout>
 
-## Keamanan objek
+## Kompatibilitas dyn dan Trait Upcasting
 
-Tidak semua trait dapat dijadikan trait object. Sebuah trait disebut aman untuk objek (object safe) jika method-nya dapat dipanggil tanpa mengetahui tipe konkret. Beberapa syarat utamanya: method tidak boleh memiliki parameter generik, tidak boleh mengembalikan `Self` secara langsung, dan tidak boleh memakai `Self` di posisi yang menuntut ukuran pasti.
+Tidak semua trait dapat dijadikan trait object. Sebuah trait disebut kompatibel dengan `dyn` (*dyn compatible*, dulu disebut *object safe*) jika method-nya dapat dipanggil tanpa mengetahui tipe konkret. Beberapa syarat utamanya: method tidak boleh memiliki parameter generik, tidak boleh mengembalikan `Self` secara langsung, tidak boleh berupa `async fn` biasa, dan tidak boleh memakai `Self` di posisi yang menuntut ukuran pasti.
 
-Method seperti `fn clone(&self) -> Self` melanggar aturan tersebut karena pemanggil harus tahu tipe hasilnya. Trait yang memiliki method statis tanpa `self` juga tidak dapat dipakai sebagai objek. Jika kompilator menolak `dyn Trait`, periksa tanda tangan method dan pindahkan bagian generik ke method terpisah.
+Method seperti `fn clone(&self) -> Self` melanggar aturan tersebut karena pemanggil harus tahu tipe hasilnya. Trait yang memiliki method statis tanpa `self` juga tidak dapat dipakai sebagai objek. Jika kompilator menolak dengan pesan *is not dyn compatible*, periksa tanda tangan method dan pindahkan bagian generik ke method terpisah (atau batasi dengan `where Self: Sized`).
+
+Sejak Rust 1.86, jika `trait Sub: Super`, trait object `&dyn Sub` atau `Box<dyn Sub>` dapat langsung di-upcast menjadi `&dyn Super` atau `Box<dyn Super>` tanpa metode pembantu.
 
 ## Memilih generics atau dyn
 
@@ -146,7 +148,7 @@ Gunakan downcasting secara hemat. Kebutuhan turun ke tipe konkret sering menanda
 - Trait object memungkinkan satu koleksi berisi tipe berbeda yang berbagi perilaku.
 - `Box<dyn Trait>` memiliki data, sedangkan `&dyn Trait` hanya meminjamnya.
 - Pengiriman dinamis memakai vtable sehingga lebih luwes tetapi sedikit lebih lambat.
-- Hanya trait yang aman untuk objek yang dapat dipakai sebagai `dyn Trait`.
+- Hanya trait yang kompatibel dengan `dyn` (*dyn compatible*) yang dapat dipakai sebagai `dyn Trait`, dan subtrait object mendukung upcasting sejak Rust 1.86.
 - Enum adalah alternatif yang lebih cepat ketika variannya terbatas dan stabil.
 
 ## Latihan

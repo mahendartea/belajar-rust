@@ -131,7 +131,7 @@ pub fn parse_usia(teks: &str) -> Result<u8, String> {
 }
 ```
 
-Doctest mengimpor crate dengan namanya, jadi sesuaikan `pustaka_usia` dengan nama package Anda. Doctest dijalankan otomatis oleh `cargo test` dan menjadi dokumentasi yang tidak bisa basi.
+Doctest mengimpor crate dengan namanya, jadi sesuaikan `pustaka_usia` dengan nama package Anda. Doctest dijalankan otomatis oleh `cargo test` dan menjadi dokumentasi yang tidak bisa basi. Pada Rust edisi 2024, `cargo test` menggabungkan kompilasi doctest menjadi satu biner sehingga pengujian berjalan jauh lebih cepat.
 
 ## Menjalankan Test dengan cargo test
 

@@ -123,6 +123,8 @@ fn main() {
 
 Anotasi eksplisit baru diperlukan ketika ada dua atau lebih input referensi dan output tidak jelas berasal dari mana, seperti pada `terpanjang`.
 
+Sejak Rust edisi 2024, tipe kembalian `-> impl Trait` secara default menangkap seluruh lifetime parameter yang ada di lingkup fungsi. Jika Anda ingin membatasi lifetime mana saja yang ditangkap, gunakan sintaks `use<...>` (misalnya `-> impl Display + use<'a>`).
+
 ## 'static dan Error Missing Lifetime Specifier
 
 Lifetime `'static` berarti referensi berlaku selama program berjalan. Literal teks selalu bertipe `&'static str` karena teksnya tertanam di binary.

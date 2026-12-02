@@ -53,7 +53,7 @@ impl From<ParseIntError> for ConfigError {
 }
 ```
 
-`Debug` wajib ada karena trait `Error` membutuhkannya. Metode `source` menyimpan rantai penyebab: alat pelaporan dapat menelusuri error tingkat atas sampai akar masalahnya. Implementasi `From` inilah yang dipanggil oleh `?` ketika tipe errornya berbeda.
+`Debug` wajib ada karena trait `Error` membutuhkannya. Sejak Rust 1.81, trait ini tersedia di `core::error::Error` (dan diekspor ulang lewat `std::error::Error`), sehingga `thiserror` 2.0 juga mendukung proyek `#![no_std]`. Metode `source` menyimpan rantai penyebab: alat pelaporan dapat menelusuri error tingkat atas sampai akar masalahnya. Implementasi `From` inilah yang dipanggil oleh `?` ketika tipe errornya berbeda.
 
 ## thiserror untuk Library
 
@@ -92,7 +92,7 @@ fn muat_port(path: &str) -> Result<u16> {
     let port: u16 = isi
         .trim()
         .parse()
-        .context("port harus berupa angka 0 sampai 65535")?;
+        .context("port harus berupa angka 1 sampai 65535")?;
     if port == 0 {
         bail!("port 0 tidak dapat dipakai");
     }
