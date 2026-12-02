@@ -1,0 +1,49 @@
+---
+title: Dasar-Dasar Rust
+description: Fondasi sintaks Rust — nilai, variabel, tipe data, kontrol alur, fungsi, tuple, dan array
+icon: BookOpen
+---
+
+Modul ini membangun fondasi yang Anda butuhkan sebelum masuk ke konsep khas Rust seperti
+kepemilikan. Di sini Anda akan berkenalan dengan cara Rust merepresentasikan nilai, mengatur
+alur program, dan menyusun kode ke dalam fungsi.
+
+Materinya sengaja dibuat bertahap: setiap halaman menambah satu lapisan pemahaman, dan
+latihan di akhir halaman membantu memastikan lapisan itu benar-benar melekat.
+
+## Yang akan Anda pelajari
+
+- Mendeklarasikan variabel, memahami mutabilitas, dan membedakan `let`, `const`, serta `static`.
+- Memilih tipe data yang tepat dan memahami batas serta overflow bilangan bulat.
+- Mengendalikan alur dengan `if`, `loop`, `while`, `for`, dan `match`.
+- Menulis fungsi yang memanfaatkan ekspresi blok dan mengembalikan nilai.
+- Menyimpan banyak nilai dengan tuple dan array, lalu mengaksesnya dengan aman.
+
+<Cards>
+  <Card title="Nilai, Variabel & Tipe Data" href="/docs/dasar/nilai-dan-variabel">
+    Mutabilitas, shadowing, konstanta, tipe skalar, inferensi, dan overflow.
+  </Card>
+  <Card title="Kontrol Alur" href="/docs/dasar/kontrol-alur">
+    Percabangan sebagai ekspresi, perulangan, label, dan match dasar.
+  </Card>
+  <Card title="Fungsi & Ekspresi" href="/docs/dasar/fungsi">
+    Parameter, nilai kembali, statement versus expression, dan rekursi.
+  </Card>
+  <Card title="Tuple & Array" href="/docs/dasar/tuple-dan-array">
+    Data berurutan berukuran tetap, destructuring, dan pengantar slice.
+  </Card>
+</Cards>
+
+## Prasyarat
+
+<Callout type="info" title="Sebelum mulai">
+Pastikan Anda sudah menyelesaikan [Pengenalan](/docs/pengenalan), terutama halaman
+[Cargo](/docs/pengenalan/cargo). Semua contoh di modul ini diasumsikan dijalankan di dalam
+proyek Cargo.
+</Callout>
+
+## Setelah modul ini
+
+Anda akan siap mempelajari topik yang paling sering dibicarakan tentang Rust:
+[kepemilikan dan referensi](/docs/kepemilikan). Banyak aturan di modul berikutnya akan terasa
+masuk akal karena Anda sudah memahami bagaimana nilai disimpan dan dipindahkan.

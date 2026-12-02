@@ -1,0 +1,50 @@
+---
+title: Topik Lanjutan
+description: Smart pointer, konkurensi, async, unsafe Rust, dan macro untuk kebutuhan nyata
+icon: Zap
+---
+
+Setelah fondasi selesai, Rust membuka pintu ke topik yang membuatnya dipakai di sistem
+produksi: berbagi data lewat smart pointer, menjalankan banyak pekerjaan sekaligus, menulis
+kode asynchronous, berinteraksi dengan C, dan menghasilkan kode dengan macro.
+
+Tidak semua topik di modul ini dibutuhkan setiap proyek. Bacalah sesuai kebutuhan, tetapi
+setidaknya pahami kapan masing-masing alat dipakai dan apa risikonya.
+
+## Yang akan Anda pelajari
+
+- Memilih antara `Box`, `Rc`, `RefCell`, `Arc`, dan `Mutex`.
+- Menjalankan thread, mengirim pesan lewat channel, dan berbagi state dengan aman.
+- Menulis fungsi async, memahami Future, dan memakai runtime Tokio.
+- Mengenali kapan `unsafe` diperlukan dan bagaimana menjaga kontrak keselamatannya.
+- Membuat macro dengan `macro_rules!` dan memahami proc macro.
+
+<Cards>
+  <Card title="Smart Pointer" href="/docs/lanjutan/smart-pointers">
+    Box, Rc, RefCell, Arc, serta trait Deref dan Drop.
+  </Card>
+  <Card title="Konkurensi" href="/docs/lanjutan/concurrency">
+    Thread, channel, Arc Mutex, scoped thread, dan Send/Sync.
+  </Card>
+  <Card title="Async & Await" href="/docs/lanjutan/async">
+    Future, executor, Tokio, join, select, dan jebakan blocking.
+  </Card>
+  <Card title="Unsafe Rust" href="/docs/lanjutan/unsafe">
+    Raw pointer, FFI, kontrak keselamatan, dan API aman di atas unsafe.
+  </Card>
+  <Card title="Macro" href="/docs/lanjutan/macros">
+    macro_rules, repetisi, hygiene, derive, dan proc macro.
+  </Card>
+</Cards>
+
+## Prasyarat
+
+<Callout type="info" title="Modul async membutuhkan setup tambahan">
+Contoh async memakai crate `tokio`. Tambahkan dengan `cargo add tokio --features full` sebelum
+menjalankannya. Contoh lain hanya memerlukan standard library.
+</Callout>
+
+## Setelah modul ini
+
+Uji pemahaman Anda dengan [proyek akhir](/docs/latihan): aplikasi CLI daftar tugas yang
+menggabungkan struct, enum, error handling, penyimpanan file, dan pengujian.

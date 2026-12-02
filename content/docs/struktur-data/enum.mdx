@@ -1,0 +1,179 @@
+---
+title: Enum & Option
+description: Memakai enum dan Option untuk memodelkan pilihan serta nilai yang mungkin kosong
+icon: List
+---
+
+Enum adalah tipe yang nilainya dipilih dari sekumpulan varian (variant) yang sudah ditentukan. Berbeda dengan struct yang menggabungkan banyak field, enum menyatakan bahwa sebuah nilai adalah salah satu dari beberapa kemungkinan. Rust juga memakai enum untuk `Option<T>`, pengganti null yang memaksa Anda menangani nilai kosong.
+
+## Variant Tanpa Data dan dengan Data
+
+Bentuk paling sederhana adalah enum yang variannya tidak membawa data. Nama varian ditulis dengan jalur seperti `Arah::Utara`.
+
+```rust title="src/main.rs"
+enum Arah { Utara, Selatan, Timur, Barat }
+
+fn main() {
+    let arah = Arah::Timur;
+    match arah {
+        Arah::Utara => println!("utara"),
+        Arah::Selatan => println!("selatan"),
+        Arah::Timur => println!("timur"),
+        Arah::Barat => println!("barat"),
+    }
+}
+```
+
+Varian juga boleh membawa data, dan tipe datanya dapat berbeda antara varian. Varian dapat berbentuk seperti struct dengan field bernama.
+
+```rust title="src/main.rs"
+#[derive(Debug)]
+enum Perintah {
+    Quit,
+    Echo(String),
+    Move { x: i32, y: i32 },
+}
+
+fn jalankan(p: Perintah) {
+    match p {
+        Perintah::Quit => println!("keluar dari program"),
+        Perintah::Echo(pesan) => println!("{}", pesan),
+        Perintah::Move { x, y } => println!("pindah ke {}, {}", x, y),
+    }
+}
+
+fn main() {
+    jalankan(Perintah::Echo(String::from("halo")));
+    jalankan(Perintah::Move { x: 3, y: 7 });
+    jalankan(Perintah::Quit);
+}
+```
+
+Varian `Echo` membawa satu `String`, sedangkan `Move` membawa dua field bernama. Saat mencocokkan, isi varian langsung diikat ke variabel seperti `pesan`, `x`, dan `y`. `#[derive(Debug)]` memungkinkan enum dicetak dengan format debug; pencocokan pola dibahas di [Pattern Matching](/docs/struktur-data/pattern-matching).
+
+## Option sebagai Pengganti Null
+
+Banyak bahasa memakai null untuk menandai nilai yang tidak ada, dan lupa memeriksanya menjadi sumber kesalahan. Rust tidak memiliki null; sebagai gantinya ada `Option<T>` dengan varian `Some(T)` dan `None`.
+
+```rust title="src/main.rs"
+fn cari_nim(daftar: &[&str], target: &str) -> Option<usize> {
+    for (i, nim) in daftar.iter().enumerate() {
+        if *nim == target {
+            return Some(i);
+        }
+    }
+    None
+}
+
+fn main() {
+    let daftar = ["22101", "22102", "22103"];
+    match cari_nim(&daftar, "22102") {
+        Some(i) => println!("ditemukan di indeks {}", i),
+        None => println!("NIM tidak ditemukan"),
+    }
+}
+```
+
+```text
+ditemukan di indeks 1
+```
+
+Fungsi mengembalikan `Some(i)` jika target ditemukan dan `None` jika tidak. Pemanggil tidak dapat mengabaikan `None` tanpa sadar, karena `match` menuntut kedua varian ditangani.
+
+## Enum Rekursif dengan Box
+
+Enum dapat merujuk tipe dirinya sendiri, tetapi ukurannya harus diketahui compiler. Jika varian berisi enum yang sama secara langsung, ukurannya menjadi tak terhingga. Solusinya adalah `Box`, penunjuk ke heap dengan ukuran tetap.
+
+```rust title="src/main.rs"
+#[derive(Debug)]
+enum List {
+    Kosong,
+    Simpul(i32, Box<List>),
+}
+
+fn main() {
+    let daftar = List::Simpul(1, Box::new(List::Simpul(2, Box::new(List::Kosong))));
+    println!("{:?}", daftar);
+}
+```
+
+`Box<List>` menyimpan sisa daftar di heap, sehingga `List` hanya menyimpan satu penunjuk. Pola ini mendasari struktur data rekursif seperti pohon dan linked list sederhana.
+
+## Menyimpan Enum dalam Vec
+
+Enum dapat menjadi elemen koleksi, termasuk ketika variannya membawa data berbeda. Setiap elemen memiliki tipe enum yang sama.
+
+```rust title="src/main.rs"
+#[derive(Debug)]
+enum Bentuk {
+    Lingkaran(f64),
+    Persegi(f64),
+}
+
+fn luas(b: &Bentuk) -> f64 {
+    match b {
+        Bentuk::Lingkaran(r) => 3.14 * r * r,
+        Bentuk::Persegi(s) => s * s,
+    }
+}
+
+fn main() {
+    let daftar = vec![Bentuk::Lingkaran(2.0), Bentuk::Persegi(3.0)];
+    for b in &daftar {
+        println!("{:?} memiliki luas {}", b, luas(b));
+    }
+}
+```
+
+Vec menyimpan `Bentuk`, bukan tipe berbeda untuk setiap varian. Satu tipe koleksi dapat menampung data yang beragam asalkan semuanya varian enum tersebut.
+
+## Kesalahan Umum: Variant Tidak Lengkap
+
+Kesalahan yang paling sering terjadi adalah `match` yang tidak menangani semua varian.
+
+```rust title="src/main.rs"
+enum Arah { Utara, Selatan }
+
+fn main() {
+    let arah = Arah::Selatan;
+    match arah {
+        Arah::Utara => println!("ke utara"),
+    }
+}
+```
+
+```text
+error[E0004]: non-exhaustive patterns: `Arah::Selatan` not covered
+```
+
+Compiler menolak program karena varian `Selatan` tidak memiliki cabang. Tambahkan cabang yang hilang, atau gunakan `_` jika sisa varian memang diperlakukan sama.
+
+```rust title="src/main.rs"
+enum Arah { Utara, Selatan }
+
+fn main() {
+    let arah = Arah::Selatan;
+    match arah {
+        Arah::Utara => println!("ke utara"),
+        Arah::Selatan => println!("ke selatan"),
+    }
+}
+```
+
+<Callout type="warn" title="Hindari wildcard berlebihan">
+Cabang `_` praktis, tetapi menutupi varian baru yang ditambahkan kemudian. Untuk enum milik Anda, lebih aman menulis setiap varian secara eksplisit.
+</Callout>
+
+## Ringkasan
+
+- Enum menyatakan bahwa sebuah nilai adalah salah satu dari beberapa varian.
+- Varian dapat tanpa data, membawa satu nilai, atau memiliki field bernama.
+- `Option<T>` memakai `Some(T)` dan `None` sebagai pengganti null.
+- Enum rekursif membutuhkan `Box` agar ukurannya diketahui compiler.
+- `match` harus menangani semua varian; `#[derive(Debug)]` memudahkan pencetakan.
+
+## Latihan
+
+1. Buat enum `Hari` dengan tujuh varian, lalu tulis fungsi yang mengembalikan `true` untuk akhir pekan.
+2. Buat enum `Bentuk` dengan varian `Lingkaran`, `Persegi`, dan `Segitiga`, lalu hitung luas setiap bentuk.
+3. Buat fungsi yang mengembalikan `Option<&str>` untuk mencari nama mahasiswa berdasarkan NIM.

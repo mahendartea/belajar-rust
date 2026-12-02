@@ -1,0 +1,180 @@
+---
+title: Pengujian (Testing)
+description: Menulis test unit, integration test, dan doctest, lalu menjalankannya dengan cargo test
+icon: TestTube
+---
+
+Pengujian (testing) membuat perubahan kode dapat dilakukan dengan percaya diri. Rust menyediakan test sebagai bagian dari bahasa dan Cargo, sehingga tidak perlu kerangka kerja tambahan untuk memulai. Halaman ini membahas cara menulis, mengorganisasi, dan menjalankan test yang benar-benar berguna.
+
+## Modul Test dengan cfg(test)
+
+Test unit ditulis di berkas yang sama dengan kode yang diuji, di dalam modul khusus. Atribut `#[cfg(test)]` memastikan modul itu hanya dikompilasi saat menjalankan pengujian, sehingga tidak menambah ukuran binary rilis.
+
+```rust title="src/lib.rs"
+pub fn parse_usia(teks: &str) -> Result<u8, String> {
+    let usia: u8 = teks
+        .trim()
+        .parse()
+        .map_err(|_| format!("usia tidak valid: {}", teks))?;
+    if usia > 130 {
+        return Err(String::from("usia tidak masuk akal"));
+    }
+    Ok(usia)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn parse_usia_menerima_angka_biasa() {
+        assert_eq!(parse_usia(" 42 "), Ok(42));
+    }
+}
+```
+
+`use super::*` mengimpor item dari modul induk, termasuk fungsi privat. Setiap fungsi test ditandai `#[test]`, tidak menerima argumen, dan dianggap lulus bila tidak panic.
+
+## Assertion: assert, assert_eq, dan assert_ne
+
+Tiga makro assertion menjadi alat utama. `assert!` memeriksa boolean, `assert_eq!` memeriksa kesamaan, dan `assert_ne!` memeriksa ketidaksamaan. Semuanya menerima pesan kustom dengan argumen format.
+
+```rust title="src/lib.rs (lanjutan)"
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn assertion_dasar() {
+        let usia = parse_usia("30").unwrap();
+        assert!(usia >= 18);
+        assert_eq!(usia, 30);
+        assert_ne!(usia, 0);
+    }
+
+    #[test]
+    fn pesan_kustom_saat_gagal() {
+        let hasil = parse_usia("abc");
+        assert!(hasil.is_err(), "input tidak valid seharusnya ditolak: {:?}", hasil);
+    }
+}
+```
+
+Saat `assert_eq!` gagal, Rust mencetak nilai kiri dan kanan, sehingga Anda tidak perlu menebak. Pesan kustom berguna ketika kegagalan membutuhkan konteks tambahan, misalnya nama kasus atau nilai input.
+
+## Menguji Panic dan Hasil Result
+
+Beberapa fungsi memang dirancang untuk panic pada input tertentu. Atribut `#[should_panic(expected = "...")]` menyatakan bahwa test lulus hanya jika panic terjadi dan pesannya mengandung teks tersebut.
+
+```rust title="src/lib.rs (lanjutan)"
+pub fn belah_dua(x: i32) -> i32 {
+    if x % 2 != 0 {
+        panic!("nilai harus genap, diterima {}", x);
+    }
+    x / 2
+}
+#[cfg(test)]
+mod tests_belah_dua {
+    use super::*;
+    #[test]
+    #[should_panic(expected = "nilai harus genap")]
+    fn menolak_bilangan_ganjil() {
+        belah_dua(3);
+    }
+}
+```
+
+Test juga dapat mengembalikan `Result<(), String>`. Bila hasilnya `Err`, test dianggap gagal dan pesannya ditampilkan. Pola ini memungkinkan penggunaan `?` di dalam test.
+
+```rust title="src/lib.rs (lanjutan)"
+#[cfg(test)]
+mod tests_usia {
+    use super::*;
+    #[test]
+    fn usia_terlalu_besar_ditolak() -> Result<(), String> {
+        match parse_usia("999") {
+            Ok(nilai) => Err(format!("seharusnya gagal, tetapi mendapat {}", nilai)),
+            Err(_) => Ok(()),
+        }
+    }
+}
+```
+
+## Test Unit, Integration Test, dan Doctest
+
+Test unit berada di berkas yang sama dan dapat mengakses item privat. Integration test berada di folder `tests/` dan hanya memakai API publik, persis seperti crate lain yang memakai library Anda.
+
+```rust title="tests/usia.rs"
+use pustaka_usia::parse_usia;
+#[test]
+fn parse_usia_dapat_dipanggil_dari_luar() {
+    assert_eq!(parse_usia("20"), Ok(20));
+}
+```
+
+Doctest adalah contoh kode di dalam dokumentasi `///`. Cargo menjalankannya sebagai test, sehingga contoh yang salah akan ketahuan.
+
+```rust title="src/lib.rs (lanjutan)"
+/// Mengubah teks menjadi usia yang tervalidasi.
+///
+/// ```
+/// let usia = pustaka_usia::parse_usia("25").unwrap();
+/// assert_eq!(usia, 25);
+/// ```
+pub fn parse_usia(teks: &str) -> Result<u8, String> {
+    let usia: u8 = teks
+        .trim()
+        .parse()
+        .map_err(|_| format!("usia tidak valid: {}", teks))?;
+    if usia > 130 {
+        return Err(String::from("usia tidak masuk akal"));
+    }
+    Ok(usia)
+}
+```
+
+Doctest mengimpor crate dengan namanya, jadi sesuaikan `pustaka_usia` dengan nama package Anda. Doctest dijalankan otomatis oleh `cargo test` dan menjadi dokumentasi yang tidak bisa basi.
+
+## Menjalankan Test dengan cargo test
+
+Perintah dasar menjalankan seluruh test: unit, integration, dan doctest. Anda dapat mempersempit eksekusi dengan filter nama, karena Cargo hanya menjalankan test yang namanya mengandung filter tersebut.
+
+```bash title="Terminal"
+cargo test
+cargo test parse_usia
+cargo test -- --nocapture
+cargo test -- --ignored
+```
+
+Argumen setelah `--` diteruskan ke test runner. `--nocapture` menampilkan output `println!` yang biasanya disembunyikan, dan `--ignored` menjalankan test yang ditandai `#[ignore]`. Penanda itu berguna untuk test lambat atau test yang membutuhkan sumber daya eksternal.
+
+```rust title="src/lib.rs (lanjutan)"
+#[test]
+#[ignore = "membutuhkan berkas data besar"]
+fn memuat_data_lengkap() {
+    let data = vec![1, 2, 3];
+    assert_eq!(data.len(), 3);
+}
+```
+
+## Test Harus Deterministik
+
+Test yang baik memberi hasil sama setiap kali dijalankan. Hindari ketergantungan pada waktu saat ini, urutan acak, isi direktori kerja, atau koneksi jaringan. Test semacam itu lulus di mesin Anda dan gagal di CI tanpa alasan yang jelas.
+
+Beberapa kebiasaan yang membantu: gunakan input tetap, buat direktori sementara sendiri, suntikkan sumber waktu sebagai parameter, dan bersihkan state global sebelum test berjalan.
+
+<Callout type="error" title="Test yang rapuh lebih buruk daripada tidak ada test">
+Test yang kadang gagal melatih tim untuk mengabaikan kegagalan. Perbaiki atau hapus test yang tidak deterministik, jangan sekadar menjalankannya ulang.
+</Callout>
+
+## Ringkasan
+
+- Test unit ditulis dalam `#[cfg(test)] mod tests` dan memakai `use super::*`.
+- `assert!`, `assert_eq!`, dan `assert_ne!` menerima pesan kustom untuk kegagalan yang jelas.
+- `#[should_panic(expected = "...")]` menguji panic, dan test dapat mengembalikan `Result`.
+- Integration test di `tests/` menguji API publik, sedangkan doctest menguji contoh dokumentasi.
+- `cargo test` mendukung filter nama, `--nocapture`, dan `--ignored`; test harus deterministik.
+
+## Latihan
+
+1. Tambahkan test untuk `parse_usia` yang memeriksa input kosong, spasi saja, dan angka negatif.
+2. Tulis integration test di folder `tests/` yang memanggil `belah_dua` dan memastikan bilangan ganjil ditolak.
+3. Buat satu doctest untuk fungsi `belah_dua`, lalu jalankan hanya test tersebut dengan filter nama.

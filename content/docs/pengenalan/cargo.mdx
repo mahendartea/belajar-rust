@@ -1,0 +1,180 @@
+---
+title: "Cargo: Build Tool & Manajer Paket"
+description: "Mengelola proyek Rust, dependensi, build release, pengujian, dan workspace dengan Cargo"
+icon: "Package"
+---
+
+Menulis kode dengan `rustc` secara manual hanya praktis untuk satu berkas. Untuk proyek nyata, Rust menyediakan Cargo: build tool, manajer paket (package manager), dan pengelola workspace dalam satu alat. Halaman ini membahas alur kerja Cargo yang akan Anda pakai setiap hari.
+
+## Membuat Proyek Baru
+
+```bash
+cargo new halo
+cd halo
+cargo run
+```
+
+Perintah `cargo new halo` membuat direktori `halo` berisi `Cargo.toml` dan `src/main.rs`. Berkas `Cargo.toml` adalah manifes proyek, sedangkan `src/main.rs` berisi program awal yang mencetak "Hello, world!". Cargo juga menambahkan `.gitignore` yang mengabaikan direktori `target/`.
+
+Gunakan `cargo new --lib kalkulator` untuk membuat pustaka (library) dengan `src/lib.rs`, sedangkan `cargo init` mengubah direktori yang sudah ada menjadi proyek Cargo.
+
+## Struktur Proyek dan Cargo.toml
+
+Struktur proyek biner standar terlihat seperti berikut.
+
+```text
+halo/
+├── Cargo.toml
+├── Cargo.lock
+├── src/main.rs
+└── target/debug/
+```
+
+- **Cargo.toml** — manifes proyek; **Cargo.lock** mencatat versi dependensi; **src/main.rs** adalah titik masuk biner, dan **src/lib.rs** titik masuk pustaka.
+- **target/** — hasil kompilasi; boleh dihapus dan akan dibuat ulang.
+
+Manifes proyek menyimpan metadata, versi edition, dependensi, dan pengaturan profil kompilasi.
+
+```toml title="Cargo.toml"
+[package]
+name = "halo"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+```
+
+Bagian `[package]` mendefinisikan nama, versi, dan edition. Edition adalah aturan sintaks dan semantik bahasa, bukan versi compiler; Rust memiliki edition 2015, 2018, 2021, dan 2024. Bagian `[dependencies]` mencantumkan pustaka dari crates.io, sedangkan `[profile.release]` menyesuaikan optimasi build release.
+
+Isi `src/main.rs` dapat diganti dengan program berikut.
+
+```rust title="src/main.rs"
+fn main() {
+    println!("Proyek Cargo berjalan.");
+}
+```
+
+Jalankan `cargo run` untuk mengompilasi sekaligus melihat keluarannya.
+
+## Perintah Harian
+
+```bash
+cargo build
+cargo run
+cargo check
+cargo test
+cargo fmt
+cargo clippy
+```
+
+- `cargo build` mengompilasi proyek ke `target/debug/`; `cargo run` mengompilasi bila perlu lalu menjalankan program.
+- `cargo check` memeriksa tipe dan kepemilikan tanpa menghasilkan kode mesin, sehingga jauh lebih cepat.
+- `cargo test` menjalankan seluruh pengujian.
+- `cargo fmt` merapikan format kode sesuai gaya resmi; `cargo clippy` menjalankan linter dan menampilkan saran perbaikan.
+
+```rust title="src/lib.rs"
+pub fn tambah(a: i32, b: i32) -> i32 {
+    a + b
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tambah_dua_bilangan() {
+        assert_eq!(tambah(2, 3), 5);
+    }
+}
+```
+
+Atribut `#[cfg(test)]` membuat modul pengujian hanya dikompilasi saat `cargo test`, dan Cargo menemukannya secara otomatis. Atribut `#[test]` menandai fungsi sebagai kasus uji, dan `assert_eq!` membandingkan nilai yang diharapkan.
+
+## Build Debug dan Release
+
+Secara default Cargo memakai profil `dev` (debug). Profil ini mengutamakan kecepatan kompilasi dan kemudahan debugging, bukan kecepatan program.
+
+- **Debug** — `opt-level = 0`, pemeriksaan overflow aktif, assertion debug aktif, informasi debug disertakan, dan kompilasi bertahap (incremental) diaktifkan.
+- **Release** — `opt-level = 3`, pemeriksaan overflow mati secara default, assertion debug mati, dan optimasi penuh dijalankan; aktifkan dengan flag `--release` dan hasilnya ada di `target/release/`.
+
+```bash
+cargo build --release
+```
+
+<Callout type="warn" title="Overflow pada mode release">
+Pada mode debug, penjumlahan yang melewati batas tipe menyebabkan panic. Pada mode release, operasi tersebut membungkus (wrap) nilainya tanpa panic. Jika perilaku itu tidak diinginkan, gunakan `checked_add`, `saturating_add`, atau `wrapping_add` secara eksplisit.
+</Callout>
+
+## Menambah Dependency dari crates.io
+
+Cargo mengambil pustaka dari registri crates.io. Cara paling mudah adalah memakai `cargo add`, yang menulis entri ke `Cargo.toml` sekaligus memilih versi yang sesuai.
+
+```bash
+cargo add serde --features derive
+cargo add serde_json
+cargo remove serde_json
+```
+
+Perintah pertama menambahkan `serde` beserta fitur `derive`, yang memungkinkan implementasi trait diturunkan secara otomatis. Perintah terakhir menghapus dependensi dan memperbarui manifes. Anda juga dapat menulis entri secara manual seperti contoh `Cargo.toml` di atas, lalu menjalankan `cargo build`.
+
+Berkas berikut memakai `serde` untuk mengubah struct menjadi JSON.
+
+```rust title="src/main.rs"
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Konfigurasi {
+    nama: String,
+    port: u16,
+}
+
+fn main() {
+    let konfigurasi = Konfigurasi {
+        nama: String::from("server-lokal"),
+        port: 8080,
+    };
+
+    let json = serde_json::to_string_pretty(&konfigurasi).unwrap();
+    println!("{json}");
+}
+```
+
+Atribut `#[derive(Serialize, Deserialize)]` menghasilkan kode serialisasi saat kompilasi. Metode `to_string_pretty` memformat JSON agar mudah dibaca, dan `unwrap` menghentikan program bila terjadi error.
+
+`Cargo.lock` mencatat versi persis setiap dependensi, termasuk dependensi tidak langsung (transitive dependency). Untuk aplikasi, berkas ini sebaiknya ikut disimpan di repositori agar build dapat direproduksi.
+
+## Workspace dan Dokumentasi
+
+Workspace memungkinkan beberapa crate dikelola dalam satu repositori dan berbagi satu direktori `target/`.
+
+```toml title="Cargo.toml"
+[workspace]
+members = ["app", "kalkulator"]
+resolver = "3"
+```
+
+Setiap anggota memiliki `Cargo.toml` sendiri. Misalnya `kalkulator/Cargo.toml` berisi `[package]` dengan nama `kalkulator`, sedangkan `app` bergantung padanya melalui `kalkulator = { path = "../kalkulator" }`. Perintah `cargo build` berlaku untuk seluruh workspace, dan `cargo build -p app` membatasi pekerjaan pada satu anggota.
+
+Cargo juga menghasilkan dokumentasi dari komentar `///` dan `//!`; `cargo doc --open` membangun dokumentasi HTML untuk proyek beserta dependensinya, lalu membukanya di peramban.
+
+```bash
+cargo doc --open
+```
+
+## Ringkasan
+
+- `cargo new` dan `cargo init` membuat proyek; `--lib` menghasilkan pustaka.
+- `Cargo.toml` menyimpan metadata, edition, dependensi, dan profil; `Cargo.lock` mengunci versi.
+- `build`, `run`, `check`, `test`, `fmt`, dan `clippy` menutupi siklus harian; profil debug mengutamakan kecepatan kompilasi, sedangkan `--release` mengoptimalkan performa.
+- `cargo add` menambah dependensi, workspace mengelola banyak crate, dan `cargo doc --open` membuka dokumentasi.
+
+## Latihan
+
+1. Buat proyek baru bernama `kalkulator`, tambahkan fungsi `kurang` di pustaka, dan tulis dua pengujian untuknya.
+2. Ubah workspace berisi `app` dan `kalkulator`, jalankan `cargo build -p app`, lalu buka dokumentasinya dengan `cargo doc --open`.

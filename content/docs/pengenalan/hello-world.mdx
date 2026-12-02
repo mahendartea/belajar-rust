@@ -1,0 +1,180 @@
+---
+title: "Program Pertama: Hello, World!"
+description: "Menulis, membongkar, dan mengompilasi program Rust pertama Anda langkah demi langkah"
+icon: "Play"
+---
+
+Tradisi setiap bahasa baru adalah mencetak "Hello, World!". Program kecil ini cukup untuk memperlihatkan struktur dasar Rust, cara kerja makro, dan bagaimana compiler menghasilkan berkas yang dapat dijalankan.
+
+## Program Pertama Anda
+
+Buat berkas bernama `main.rs`, lalu tulis kode berikut.
+
+```rust title="main.rs"
+fn main() {
+    println!("Halo, Dunia!");
+}
+```
+
+Simpan, lalu dari terminal jalankan dua perintah berikut di direktori yang sama.
+
+```bash
+rustc main.rs
+./main
+```
+
+```text
+Halo, Dunia!
+```
+
+Di Windows, berkas hasil kompilasi bernama `main.exe`, sehingga perintah menjalankannya adalah `.\main.exe`. Ekstensi `.rs` wajib dipakai agar `rustc` mengenali berkas sumber Rust.
+
+## Membongkar `fn main`
+
+Setiap bagian program memiliki peran yang jelas.
+
+- `fn` adalah kata kunci untuk mendefinisikan fungsi (function).
+- `main` adalah nama fungsi istimewa yang menjadi titik masuk (entry point) program.
+- `()` menyatakan bahwa fungsi tidak menerima parameter.
+- Kurung kurawal `{` dan `}` membungkus badan fungsi.
+- `println!("Halo, Dunia!");` adalah satu pernyataan (statement) yang diakhiri titik koma.
+
+Compiler mencari fungsi `main` terlebih dahulu. Tanpa fungsi itu, program tidak dapat dijalankan karena tidak ada tempat untuk memulai eksekusi.
+
+Fungsi `main` boleh mengembalikan nilai, misalnya `Result` untuk melaporkan error. Untuk program pembuka, nilai kembaliannya adalah unit `()` yang ditulis secara implisit.
+
+## `println!` Adalah Makro
+
+Perhatikan tanda seru setelah `println`. Itu menandakan bahwa `println!` adalah makro (macro), bukan fungsi biasa.
+
+Makro bekerja sebelum program dijalankan: pemanggilan `println!` diperluas (expanded) menjadi kode yang lebih panjang untuk menulis ke keluaran standar dan menambahkan baris baru. Karena itu makro dapat menerima jumlah argumen yang berubah-ubah dan memeriksa format string saat kompilasi.
+
+```rust title="cetak.rs"
+fn main() {
+    print!("Baris ini ");
+    print!("belum pindah baris. ");
+    println!("Sekarang pindah.");
+    println!("Nilai: {}", 42);
+}
+```
+
+```text
+Baris ini belum pindah baris. Sekarang pindah.
+Nilai: 42
+```
+
+`print!` tidak menambahkan baris baru, sedangkan `println!` menambahkannya. Keduanya makro; fungsi biasa tidak dapat menerima format string dengan jumlah placeholder yang berubah-ubah.
+
+<Callout type="info" title="Mengapa makro perlu tanda seru">
+Tanda `!` memberi tahu compiler bahwa nama tersebut adalah makro. Tanpa tanda itu, `println` dianggap fungsi biasa dan compiler akan mencari definisinya sebagai fungsi, lalu melaporkan error.
+</Callout>
+
+## Format String dan Escape
+
+Format string adalah teks yang berisi penanda tempat nilai akan dimasukkan. Penanda paling umum adalah `{}` untuk tipe yang mengimplementasikan `Display`.
+
+```rust title="format.rs"
+fn main() {
+    let nama = "Sari";
+    let umur = 21;
+
+    println!("Halo, {}!", nama);
+    println!("Halo, {nama}! Umur Anda {umur} tahun.");
+    println!("{0} belajar {1}, dan {0} menyukainya.", nama, "Rust");
+    println!("Kotak: {lebar} x {tinggi}", lebar = 10, tinggi = 5);
+}
+```
+
+```text
+Halo, Sari!
+Halo, Sari! Umur Anda 21 tahun.
+Sari belajar Rust, dan Sari menyukainya.
+Kotak: 10 x 5
+```
+
+Baris kedua memakai variabel inline (inline variable), yaitu penulisan singkat yang mengambil nama variabel langsung dari ruang lingkup. Baris ketiga memakai argumen posisional (positional argument) `{0}` dan `{1}` agar satu nilai dapat dipakai berulang. Baris keempat memakai argumen bernama (named argument), sehingga urutan tidak lagi penting.
+
+Beberapa penanda lain yang sering dipakai adalah `{:?}` untuk format debug, misalnya saat mencetak vektor atau struct, dan `{:.2}` untuk membatasi dua angka di belakang koma pada bilangan pecahan.
+
+String Rust mendukung karakter escape yang sama seperti banyak bahasa lain. Escape berguna ketika Anda perlu menampilkan karakter yang biasanya memiliki arti khusus.
+
+```rust title="escape.rs"
+fn main() {
+    println!("Baris pertama\nBaris kedua");
+    println!("Dia berkata, \"Halo!\"");
+    println!("Tab:\tini bergeser");
+    println!("Tanda garis miring: \\");
+    println!("Kepiting: \u{1F980}");
+}
+```
+
+```text
+Baris pertama
+Baris kedua
+Dia berkata, "Halo!"
+Tab:	ini bergeser
+Tanda garis miring: \
+Kepiting: 🦀
+```
+
+Urutan `\u{1F980}` adalah escape Unicode. Rust menyimpan string sebagai UTF-8, sehingga karakter seperti emoji dan aksara non-Latin dapat ditulis langsung di dalam kode.
+
+## Mengompilasi Secara Manual
+
+Sebelum memakai Cargo, penting untuk memahami apa yang dilakukan compiler. Perintah `rustc main.rs` membaca berkas sumber, memeriksa tipe dan kepemilikan, lalu menghasilkan executable.
+
+```bash
+rustc main.rs
+./main
+```
+
+Nama executable mengikuti nama berkas sumber tanpa ekstensi. Jika berkas bernama `sapaan.rs`, hasilnya adalah `sapaan`. Menjalankannya memakai `./sapaan` di macOS/Linux atau `.\sapaan.exe` di Windows.
+
+Kompilasi manual cocok untuk program satu berkas. Begitu proyek memiliki banyak berkas, dependensi eksternal, atau pengujian, Cargo akan mengambil alih tugas ini.
+
+## Komentar, Kesalahan Umum, dan Langkah Berikutnya
+
+Komentar menjelaskan maksud kode dan diabaikan compiler. Rust memiliki dua bentuk utama: komentar biasa dengan `//` dan komentar dokumentasi dengan `///`.
+
+```rust title="komentar.rs"
+// Komentar biasa: menjelaskan kode untuk pembaca.
+/// Menyapa seseorang berdasarkan namanya.
+fn sapa(nama: &str) {
+    println!("Halo, {nama}!");
+}
+
+fn main() {
+    // Komentar juga boleh berada di dalam fungsi.
+    sapa("Rustacean");
+}
+```
+
+Komentar `///` ditempatkan tepat di atas item seperti fungsi, struct, atau modul. Isinya diolah oleh `rustdoc` dan muncul di dokumentasi yang dihasilkan Cargo. Ada pula `//!` untuk mendokumentasikan modul atau crate secara keseluruhan.
+
+Beberapa kesalahan berikut sangat umum bagi pemula. Membiasakan diri membaca pesan compiler akan mempercepat perbaikan.
+
+- **Lupa titik koma.** Compiler melaporkan `error: expected ;` dan menunjuk baris yang bermasalah.
+- **Nama berkas salah.** Menjalankan `rustc mainn.rs` gagal karena berkas tidak ditemukan, bukan karena kode salah.
+- **`main` salah eja.** Menulis `mian` menghasilkan `error[E0601]: main function not found`.
+- **Tanda kutip melengkung.** Kutip dari aplikasi pengolah kata dapat merusak string; gunakan kutip lurus `"`.
+- **Kurung kurawal tidak seimbang.** Setiap `{` harus memiliki pasangan `}`.
+
+<Callout type="error" title="Baca bagian akhir pesan error">
+Rust menampilkan lokasi, penyebab, dan sering kali saran perbaikan. Jangan hanya melihat baris pertama; bagian `help:` biasanya menunjukkan solusi yang tepat.
+</Callout>
+
+Setelah program pertama berhasil, langkah berikutnya adalah mengenal Cargo. Dengan Cargo, Anda tidak perlu mengompilasi setiap berkas secara manual dan dapat menambahkan pustaka dari crates.io.
+
+## Ringkasan
+
+- Program Rust dimulai dari fungsi `main` dan setiap pernyataan diakhiri titik koma.
+- `println!` adalah makro; tanda `!` membedakannya dari pemanggilan fungsi.
+- Format string mendukung variabel inline, argumen posisional, dan argumen bernama.
+- Escape seperti `\n`, `\"`, dan `\u{...}` memungkinkan karakter khusus ditulis di dalam string.
+- Komentar `//` untuk kode, `///` untuk dokumentasi; `rustc` menghasilkan executable dari satu berkas.
+
+## Latihan
+
+1. Ubah program sapaan agar mencetak nama, umur, dan kota dalam satu kalimat menggunakan variabel inline.
+2. Cetak sebuah kotak sederhana dari karakter bintang menggunakan escape `\n`, tanpa memakai `println!` lebih dari satu kali.
+3. Tulis fungsi `sapa` dengan komentar dokumentasi `///`, lalu panggil dari `main` dan kompilasi memakai `rustc`.

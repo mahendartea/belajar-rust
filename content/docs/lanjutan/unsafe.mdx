@@ -1,0 +1,188 @@
+---
+title: "Unsafe Rust"
+description: "Memahami izin tambahan unsafe, raw pointer, FFI, dan cara membungkusnya dalam API aman"
+icon: "Shield"
+---
+
+Rust menjamin keamanan memori melalui borrow checker dan aturan tipe. Namun ada situasi ketika compiler tidak dapat membuktikan bahwa sebuah operasi aman, misalnya saat berinteraksi dengan kode C atau mengimplementasikan struktur data tingkat rendah. Untuk itu Rust menyediakan mode `unsafe`. Kata kunci ini tidak mematikan borrow checker dan tidak berarti kode Anda pasti berbahaya; ia memberi lima kemampuan tambahan yang harus digunakan dengan kontrak keselamatan yang jelas.
+
+## Apa yang Dimaksud dengan Unsafe
+
+Di dalam blok `unsafe`, Anda boleh melakukan operasi yang tidak dapat dijamin compiler. Tanggung jawab pembuktian berpindah dari compiler ke Anda sebagai programmer. Compiler tetap memeriksa tipe, masa hidup, dan aturan pinjam seperti biasa; yang berubah hanyalah izin untuk operasi tertentu, sehingga sebagian besar bug logika dan kepemilikan tetap tertangkap.
+
+<Callout type="warn" title="Bukan jalan pintas">
+Jangan gunakan `unsafe` untuk mengakali error borrow checker. Jika compiler menolak kode Anda, biasanya ada masalah desain yang lebih baik diselesaikan dengan kepemilikan, `Rc`, atau `RefCell`.
+</Callout>
+
+## Lima Kemampuan Unsafe
+
+Rust membatasi `unsafe` pada lima operasi berikut:
+
+1. Melakukan dereference terhadap raw pointer.
+2. Memanggil fungsi atau method yang ditandai `unsafe`.
+3. Mengakses atau mengubah variabel `static mut`.
+4. Mengimplementasikan trait `unsafe`.
+5. Mengakses field dari `union`.
+
+Di luar lima hal itu, `unsafe` tidak memberi kekuatan khusus. Anda tidak dapat melanggar aturan kepemilikan hanya karena menulis blok tersebut.
+
+## Raw Pointer
+
+Raw pointer (pointer mentah) bertipe `*const T` untuk data immutable dan `*mut T` untuk data mutable. Berbeda dengan referensi, raw pointer boleh null, boleh tidak valid, dan tidak memiliki masa hidup yang diperiksa.
+
+```rust title="src/main.rs"
+fn main() {
+    let nilai = 42;
+    let alamat: *const i32 = &nilai;
+
+    // Dereference membutuhkan unsafe.
+    unsafe {
+        println!("Nilai melalui pointer: {}", *alamat);
+    }
+}
+```
+
+Membuat raw pointer aman. Yang membutuhkan `unsafe` adalah membaca atau menulis melalui pointer tersebut, karena compiler tidak dapat memastikan alamatnya masih valid.
+
+Raw pointer berguna saat berinteraksi dengan API C, saat mengimplementasikan koleksi sendiri, atau saat memindai buffer dengan batas yang sudah diverifikasi secara manual.
+
+```rust title="src/main.rs"
+fn jumlah_manual(data: &[i32]) -> i32 {
+    let mut total = 0;
+    let ptr = data.as_ptr();
+
+    for i in 0..data.len() {
+        // SAFETY: indeks i selalu kurang dari data.len().
+        unsafe {
+            total += *ptr.add(i);
+        }
+    }
+
+    total
+}
+
+fn main() {
+    let angka = [1, 2, 3, 4];
+    println!("Total: {}", jumlah_manual(&angka));
+}
+```
+
+Perhatikan komentar `// SAFETY:`. Komentar itu menjelaskan alasan operasi tersebut valid, sehingga peninjau kode dapat memeriksa logikanya.
+
+## Unsafe fn dan Kontrak Keselamatan
+
+Fungsi `unsafe` menandakan bahwa pemanggil wajib memenuhi syarat tertentu. Syarat itu disebut safety contract (kontrak keselamatan) dan harus ditulis di dokumentasi.
+
+```rust title="src/main.rs"
+/// Mengambil elemen pada indeks tertentu tanpa pemeriksaan batas.
+///
+/// # Safety
+///
+/// `indeks` harus kurang dari panjang `data`.
+unsafe fn ambil_tanpa_cek(data: &[i32], indeks: usize) -> i32 {
+    unsafe { *data.get_unchecked(indeks) }
+}
+
+fn main() {
+    let angka = [10, 20, 30];
+
+    // SAFETY: indeks 1 berada dalam batas slice.
+    let nilai = unsafe { ambil_tanpa_cek(&angka, 1) };
+    println!("Nilai: {}", nilai);
+}
+```
+
+Dokumentasi `# Safety` bukan formalitas. Ia adalah bagian dari API dan harus diperbarui ketika prasyarat berubah. Pemanggil yang melanggar kontrak bertanggung jawab atas perilaku yang tidak terdefinisi.
+
+## extern "C" dan FFI
+
+Foreign Function Interface (FFI) memungkinkan Rust memanggil kode dari bahasa lain. Fungsi eksternal dideklarasikan dalam blok `extern "C"` dan umumnya dipanggil dalam `unsafe`.
+
+```rust title="src/main.rs"
+use std::os::raw::c_int;
+
+unsafe extern "C" {
+    fn abs(input: c_int) -> c_int;
+}
+
+fn main() {
+    // SAFETY: abs adalah fungsi standar C yang menerima bilangan bulat.
+    let hasil = unsafe { abs(-7) };
+    println!("Nilai absolut: {}", hasil);
+}
+```
+
+Saat mengekspos fungsi Rust ke C, gunakan `#[no_mangle]` dan `extern "C"` agar nama serta konvensi pemanggilan sesuai. Perhatikan bahwa C tidak memiliki konsep kepemilikan Rust, sehingga Anda perlu merancang API dengan hati-hati.
+
+## unsafe impl Send dan Sync
+
+Trait `Send` dan `Sync` biasanya diturunkan otomatis. Jika tipe Anda membungkus pointer mentah yang sebenarnya aman dipindahkan antar thread, Anda dapat menulis `unsafe impl` untuk menyatakan jaminan itu.
+
+```rust title="src/main.rs"
+struct Penanda {
+    alamat: *const u8,
+}
+
+// SAFETY: alamat hanya dibaca dan tidak pernah diubah setelah dibuat.
+unsafe impl Send for Penanda {}
+unsafe impl Sync for Penanda {}
+
+fn main() {
+    let penanda = Penanda { alamat: std::ptr::null() };
+    println!("Alamat: {:?}", penanda.alamat);
+}
+```
+
+Jaminan ini adalah janji kepada compiler. Jika janji itu salah, data race dapat terjadi tanpa peringatan. Gunakan hanya ketika Anda benar-benar memahami akses ke field di dalamnya.
+
+## Membungkus Unsafe dalam API Aman
+
+Praktik terbaik adalah menyembunyikan `unsafe` di balik API yang aman. Pengguna API tidak perlu memikirkan kontrak internal, dan Anda memusatkan audit pada satu tempat.
+
+Contoh klasik adalah abstraksi di atas buffer dengan batas yang diperiksa sekali di awal. Setelah pemeriksaan, operasi internal dapat memakai akses tanpa batas.
+
+```rust title="src/main.rs"
+pub struct Buffer {
+    data: Vec<u8>,
+}
+
+impl Buffer {
+    pub fn new(data: Vec<u8>) -> Self {
+        Self { data }
+    }
+
+    pub fn baca(&self, indeks: usize) -> Option<u8> {
+        if indeks >= self.data.len() {
+            return None;
+        }
+
+        // SAFETY: indeks sudah diperiksa kurang dari panjang data.
+        Some(unsafe { *self.data.get_unchecked(indeks) })
+    }
+}
+
+fn main() {
+    let buffer = Buffer::new(vec![1, 2, 3]);
+    println!("{:?}", buffer.baca(1));
+}
+```
+
+API publik tetap aman: pemanggil tidak dapat menyebabkan perilaku tidak terdefinisi. Semua risiko terkonsentrasi pada blok kecil yang memiliki komentar `SAFETY`.
+
+## Kapan Unsafe Sebaiknya Dihindari
+
+Sebagian besar aplikasi tidak membutuhkan `unsafe` sama sekali. Ekosistem Rust sudah menyediakan koleksi, sinkronisasi, dan abstraksi FFI yang aman. Sebelum menulis `unsafe`, tanyakan apakah ada crate yang sudah teruji untuk kebutuhan tersebut. `unsafe` juga bukan alat optimasi otomatis: ukur terlebih dahulu, karena sering kali bottleneck berasal dari algoritma, bukan dari pemeriksaan batas.
+
+## Ringkasan
+
+- `unsafe` membuka lima operasi khusus, tetapi tidak mematikan borrow checker.
+- Raw pointer `*const T` dan `*mut T` memerlukan `unsafe` saat di-dereference.
+- Fungsi `unsafe` wajib mendokumentasikan kontrak keselamatan pada bagian `# Safety`.
+- FFI dengan C memakai `extern "C"` dan pemanggilan dalam blok `unsafe`.
+- Bungkus operasi berisiko dalam API aman dan tulis komentar `// SAFETY:`.
+
+## Latihan
+
+1. Tulis fungsi aman yang menerima slice dan mengembalikan elemen terakhir menggunakan `get_unchecked`, dengan dokumentasi kontrak yang jelas.
+2. Buat struct pembungkus pointer dan jelaskan dalam komentar mengapa `unsafe impl Send` valid untuk struct tersebut.
+3. Refaktor contoh `Buffer` agar pemeriksaan batas dilakukan sekali untuk seluruh slice, bukan per indeks.

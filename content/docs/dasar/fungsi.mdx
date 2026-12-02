@@ -1,0 +1,179 @@
+---
+title: Fungsi & Ekspresi
+description: Menulis fungsi dengan parameter bertipe, nilai kembali, ekspresi blok, dan rekursi di Rust
+icon: SquareFunction
+---
+
+Fungsi adalah unit dasar penyusunan program Rust. Setiap program dimulai dari `main`, dan seiring bertambahnya logika, pekerjaan dipecah menjadi fungsi kecil yang mudah diuji. Rust menuntut tipe parameter dan nilai kembali ditulis eksplisit, sehingga kompilator dapat memeriksa kesesuaian tipe sebelum program dijalankan.
+
+## Mendefinisikan Fungsi
+
+Fungsi dibuat dengan `fn`, diikuti nama, daftar parameter bertipe, dan tipe nilai kembali setelah tanda panah. Nama fungsi memakai huruf kecil dan garis bawah (snake case).
+
+```rust title="src/main.rs"
+fn luas_persegi(sisi: u32) -> u32 {
+    sisi * sisi
+}
+
+fn main() {
+    let luas = luas_persegi(6);
+    println!("luas = {luas}");
+}
+```
+
+```text
+luas = 36
+```
+
+## Ekspresi, Statement, dan Unit Type
+
+Tubuh fungsi terdiri atas statement dan ekspresi. Statement adalah instruksi yang tidak menghasilkan nilai, misalnya `let`. Ekspresi menghasilkan nilai, misalnya `sisi * sisi` atau blok yang diakhiri tanpa titik koma.
+
+Ekspresi terakhir pada sebuah blok menjadi nilai blok tersebut, sehingga `sisi * sisi` sudah menjadi nilai kembali (implicit return). Kata kunci `return` hanya diperlukan untuk keluar lebih awal.
+
+```rust title="src/main.rs"
+fn tambah(a: i32, b: i32) -> i32 {
+    a + b
+}
+
+fn main() {
+    let hasil = {
+        let dasar = 10;
+        dasar * 3
+    };
+
+    println!("{} {}", tambah(2, 3), hasil);
+}
+```
+
+```text
+5 30
+```
+
+<Callout type="warn" title="Hati-hati titik koma">
+Menambahkan titik koma di baris terakhir mengubah ekspresi menjadi statement. Fungsi `luas_persegi` yang ditulis `sisi * sisi;` akan mengembalikan unit dan gagal dikompilasi.
+</Callout>
+
+Setiap blok juga membuat scope (cakupan). Variabel di dalam blok hanya hidup sampai blok berakhir, lalu nilainya dibersihkan. Aturan pembersihan inilah yang menjadi dasar kepemilikan (ownership), yang dibahas di halaman [kepemilikan](/docs/kepemilikan/ownership).
+
+Fungsi yang tidak mengembalikan nilai sebenarnya mengembalikan tipe unit, ditulis `()`. Anda tidak perlu menuliskannya secara eksplisit.
+
+```rust title="src/main.rs"
+fn sapa(nama: &str) {
+    println!("Halo, {nama}!");
+}
+
+fn main() {
+    sapa("Rina");
+}
+```
+
+## Parameter by Value
+
+Parameter diteruskan berdasarkan nilai (by value). Untuk tipe sederhana seperti bilangan dan `bool`, nilainya disalin sehingga fungsi bekerja dengan salinan.
+
+Untuk tipe pemilik data di heap seperti `String`, meneruskan by value berarti memindahkan kepemilikan ke fungsi. Variabel pemanggil tidak dapat dipakai lagi kecuali fungsi mengembalikannya atau Anda meminjamkan referensi.
+
+```rust title="src/main.rs"
+fn hitung_panjang(teks: &str) -> usize {
+    teks.len()
+}
+
+fn main() {
+    let judul = String::from("Belajar Rust");
+    let panjang = hitung_panjang(&judul);
+
+    println!("{judul} memiliki {panjang} karakter");
+}
+```
+
+```text
+Belajar Rust memiliki 12 karakter
+```
+
+Tanda `&` membuat referensi sehingga kepemilikan tetap di `main` dan data besar tidak perlu disalin.
+
+## Rekursi
+
+Fungsi dapat memanggil dirinya sendiri asalkan memiliki kasus dasar (base case) agar pemanggilan berhenti. Fungsi juga boleh dideklarasikan di dalam fungsi lain (nested function), tetapi bentuk itu tidak menangkap variabel sekitarnya.
+
+```rust title="src/main.rs"
+fn faktorial(n: u64) -> u64 {
+    if n <= 1 { 1 } else { n * faktorial(n - 1) }
+}
+
+fn fibonacci(n: u32) -> u64 {
+    match n {
+        0 => 0,
+        1 => 1,
+        _ => fibonacci(n - 1) + fibonacci(n - 2),
+    }
+}
+
+fn main() {
+    fn kuadrat(x: i32) -> i32 { x * x }
+
+    println!("5! = {}", faktorial(5));
+    println!("fib(10) = {}", fibonacci(10));
+    println!("kuadrat(7) = {}", kuadrat(7));
+}
+```
+
+```text
+5! = 120
+fib(10) = 55
+kuadrat(7) = 49
+```
+
+## Never Type dan Makro
+
+Tipe `!` disebut never type dan menandai ekspresi yang tidak pernah menghasilkan nilai, misalnya `panic!`, `return`, atau `break`. Karena `!` dapat menempati posisi tipe apa pun, pemanggilan fungsi yang panic boleh berada di cabang `if` yang seharusnya menghasilkan nilai.
+
+Pemanggilan fungsi seperti `luas_persegi(6)` dievaluasi saat program berjalan, sedangkan makro seperti `println!` ditandai tanda seru dan diperluas saat kompilasi. Makro dapat menerima jumlah argumen bervariasi dan memeriksa format string saat kompilasi. Sebaliknya, fungsi lebih mudah dibaca, diuji, dan diberi tipe, sehingga fungsi menjadi pilihan utama.
+
+## Contoh: Validasi Data
+
+Fungsi berikut memeriksa nama pengguna dan mengembalikan pesan kesalahan bila aturan tidak terpenuhi.
+
+```rust title="src/main.rs"
+fn validasi_username(nama: &str) -> Result<(), String> {
+    if nama.is_empty() {
+        return Err(String::from("nama tidak boleh kosong"));
+    }
+    if nama.len() < 3 {
+        return Err(String::from("nama minimal 3 karakter"));
+    }
+    if !nama.chars().all(|c| c.is_alphanumeric() || c == '_') {
+        return Err(String::from("hanya huruf, angka, dan garis bawah"));
+    }
+    Ok(())
+}
+
+fn main() {
+    for kandidat in ["ab", "rina_99", "rina!"] {
+        match validasi_username(kandidat) {
+            Ok(()) => println!("{kandidat}: valid"),
+            Err(pesan) => println!("{kandidat}: {pesan}"),
+        }
+    }
+}
+```
+
+```text
+ab: nama minimal 3 karakter
+rina_99: valid
+rina!: hanya huruf, angka, dan garis bawah
+```
+
+## Ringkasan
+
+- Fungsi ditulis dengan `fn`; parameter wajib bertipe dan nilai kembali ditandai `-> T`.
+- Ekspresi terakhir tanpa titik koma menjadi nilai kembali, sedangkan `return` dipakai untuk keluar lebih awal.
+- Fungsi tanpa nilai kembali bertipe unit `()`.
+- Parameter diteruskan by value; gunakan referensi agar kepemilikan tidak berpindah.
+- Rekursi memerlukan kasus dasar; `!` menandai ekspresi tanpa nilai, sedangkan makro dipakai hanya bila perlu.
+
+## Latihan
+
+1. Tulis fungsi `pangkat(dasar: i64, eksponen: u32) -> i64` secara iteratif, lalu bandingkan hasilnya dengan versi rekursif.
+2. Buat fungsi `rata_rata(daftar: &[f64]) -> Option<f64>` yang mengembalikan `None` untuk daftar kosong.

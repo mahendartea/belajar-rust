@@ -1,0 +1,190 @@
+---
+title: "Proyek Akhir: Aplikasi Daftar Tugas"
+description: "Membangun aplikasi CLI todo berlatih struct, enum, koleksi, file, error handling, dan pengujian"
+icon: "ListChecks"
+---
+
+Saatnya menggabungkan semua yang telah Anda pelajari. Proyek akhir ini adalah aplikasi command line (CLI) sederhana bernama `todo` yang menyimpan daftar tugas ke sebuah file. Anda akan memakai struct, enum, `Vec`, penanganan error, dan pengujian dalam satu program utuh. Kerjakan secara bertahap; jangan menunggu semua fitur selesai sebelum mencoba menjalankan program.
+
+## Gambaran Proyek
+
+Aplikasi menerima perintah dari argumen terminal dan menyimpan datanya di `tugas.json` pada direktori kerja. Setiap tugas memiliki nomor unik, judul, dan status selesai. Contoh pemanggilan: `cargo run -- tambah Belajar ownership`, lalu `cargo run -- daftar`.
+
+## Spesifikasi Fitur
+
+Aplikasi wajib mendukung perintah berikut:
+
+- `tambah <judul>` menambahkan tugas baru dengan id berikutnya.
+- `daftar` menampilkan semua tugas beserta statusnya.
+- `selesai <id>` menandai tugas sebagai selesai.
+- `hapus <id>` menghapus tugas dari daftar.
+- `cari <kata>` menampilkan tugas yang judulnya mengandung kata tersebut.
+
+Perintah yang tidak dikenal harus menghasilkan pesan kesalahan yang jelas, bukan panic. Program juga harus tetap berjalan ketika file data belum ada.
+
+## Format File Data
+
+Simpan data sebagai JSON agar mudah dibaca dan diperluas. Contoh isi `tugas.json`:
+
+```text
+[
+  {
+    "id": 1,
+    "judul": "Belajar ownership",
+    "selesai": false
+  },
+  {
+    "id": 2,
+    "judul": "Membaca dokumentasi tokio",
+    "selesai": true
+  }
+]
+```
+
+Anda boleh memakai crate `serde` dan `serde_json`, atau menulis format teks sederhana sendiri. Jika memilih format sendiri, pastikan karakter pemisah tidak muncul di judul tugas.
+
+## Kerangka Kode Awal
+
+Mulailah dari dua modul: `main.rs` untuk alur program dan `tugas.rs` untuk tipe data. Kerangka berikut sudah valid dan dapat dikompilasi.
+
+```rust title="src/tugas.rs"
+#[derive(Debug, Clone)]
+pub struct Tugas {
+    pub id: u32,
+    pub judul: String,
+    pub selesai: bool,
+}
+
+impl Tugas {
+    pub fn baru(id: u32, judul: String) -> Self {
+        Self {
+            id,
+            judul,
+            selesai: false,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum Perintah {
+    Tambah { judul: String },
+    Daftar,
+    Bantuan,
+}
+
+impl Perintah {
+    pub fn parse(args: &[String]) -> Result<Self, String> {
+        match args.first().map(String::as_str) {
+            Some("tambah") => {
+                let judul = args[1..].join(" ");
+                if judul.is_empty() {
+                    return Err(String::from("judul tidak boleh kosong"));
+                }
+                Ok(Perintah::Tambah { judul })
+            }
+            Some("daftar") => Ok(Perintah::Daftar),
+            Some("bantuan") | None => Ok(Perintah::Bantuan),
+            Some(lain) => Err(format!("perintah tidak dikenal: {}", lain)),
+        }
+    }
+
+    pub fn cetak_bantuan() {
+        println!("Penggunaan:");
+        println!("  todo tambah <judul>");
+        println!("  todo daftar");
+    }
+}
+```
+
+```rust title="src/main.rs"
+mod tugas;
+
+use std::env;
+use tugas::Perintah;
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+
+    let perintah = match Perintah::parse(&args) {
+        Ok(perintah) => perintah,
+        Err(pesan) => {
+            eprintln!("Kesalahan: {}", pesan);
+            std::process::exit(1);
+        }
+    };
+
+    match perintah {
+        Perintah::Tambah { judul } => {
+            println!("Menambahkan tugas: {}", judul);
+        }
+        Perintah::Daftar => {
+            println!("Menampilkan daftar tugas");
+        }
+        Perintah::Bantuan => Perintah::cetak_bantuan(),
+    }
+}
+```
+
+Kerangka ini belum menyimpan data. Tugas Anda adalah melengkapi operasi CRUD, persistensi, dan pengujian.
+
+## Tahapan Pengerjaan
+
+<Steps>
+
+### Siapkan proyek dan struktur modul
+
+Jalankan `cargo new todo`, lalu buat `src/tugas.rs` dan `src/penyimpanan.rs`. Daftarkan kedua modul di `main.rs`. Pada tahap ini, pastikan `cargo check` berhasil sebelum menambah logika.
+
+### Definisikan tipe dan parsing argumen
+
+Lengkapi `struct Tugas` dan `enum Perintah` agar mencakup `selesai`, `hapus`, dan `cari`. Tulis fungsi `parse` yang mengubah argumen menjadi `Perintah`, dan kembalikan `Err` untuk input tidak valid. Uji parsing secara manual dengan beberapa perintah.
+
+### Implementasikan operasi CRUD
+
+Simpan daftar tugas dalam `Vec<Tugas>`. Buat fungsi untuk menambah, menandai selesai, menghapus, dan mencari. Gunakan `iter`, `iter_mut`, `find`, dan `retain` agar kode tetap ringkas. Pastikan id baru selalu lebih besar dari id yang ada.
+
+### Tambahkan persistensi dan penanganan error
+
+Buat modul `penyimpanan` dengan fungsi `muat` dan `simpan`. Gunakan `Result` dan operator `?` agar error I/O serta error parsing diteruskan dengan rapi. Tangani kasus file belum ada sebagai daftar kosong, bukan sebagai kegagalan.
+
+### Tulis pengujian dan refaktor
+
+Tambahkan unit test untuk penambahan id, penandaan selesai, penghapusan, dan pencarian. Setelah test hijau, tinjau ulang nama fungsi serta pemisahan tanggung jawab. Pindahkan logika yang tidak berkaitan dengan tampilan keluar dari `main`.
+
+</Steps>
+
+## Kriteria Penilaian
+
+Gunakan daftar ini untuk menilai pekerjaan Anda sendiri:
+
+- Program berhasil dikompilasi tanpa warning yang tidak disengaja.
+- Semua perintah pada spesifikasi berfungsi, termasuk penanganan input salah.
+- Data tetap ada setelah program dijalankan ulang.
+- Error file dan error parsing ditangani tanpa panic.
+- Minimal empat unit test mencakup operasi inti.
+- Kode terbagi ke modul dengan tanggung jawab yang jelas.
+
+## Ide Pengembangan Lanjutan
+
+Setelah versi dasar selesai, Anda dapat menambahkan:
+
+- Tenggat waktu dan prioritas pada setiap tugas.
+- Pencarian berdasarkan status selesai atau belum.
+- Parsing argumen dengan crate `clap`.
+- Serialisasi dengan `serde` dan `serde_json`.
+- Antarmuka terminal interaktif dengan `ratatui`.
+- Penyimpanan ke SQLite menggunakan `rusqlite`.
+
+## Ringkasan
+
+- Proyek memakai struct untuk data tugas dan enum untuk perintah CLI.
+- `Vec<Tugas>` menjadi tempat penyimpanan di memori selama program berjalan.
+- Persistensi ke file membutuhkan penanganan error dengan `Result` dan `?`.
+- Tahapan pengerjaan dimulai dari struktur, lalu CRUD, persistensi, dan pengujian.
+- Penilaian menekankan program yang berjalan benar, bukan jumlah fitur.
+
+## Latihan
+
+1. Selesaikan kelima tahap di atas, lalu jalankan semua perintah pada contoh pemakaian.
+2. Tambahkan perintah `urutkan` yang menampilkan tugas berdasarkan judul secara alfabetis.
+3. Buat laporan singkat berisi jumlah tugas selesai dan belum selesai setiap kali perintah `daftar` dijalankan.

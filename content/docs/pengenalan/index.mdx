@@ -1,0 +1,147 @@
+---
+title: "Mengenal Rust"
+description: "Pengantar bahasa Rust, sejarahnya, tiga janji utamanya, dan cara memakai dokumentasi ini"
+icon: "BookOpen"
+---
+
+Rust adalah bahasa pemrograman sistem yang menempatkan keamanan dan performa pada tingkat yang sama. Halaman ini menjelaskan mengapa Rust layak dipelajari, di mana bahasa ini dipakai, dan bagaimana Anda sebaiknya mengikuti dokumentasi ini.
+
+## Apa Itu Rust?
+
+Rust adalah bahasa pemrograman yang dikompilasi (compiled language) menjadi kode mesin, sama seperti C dan C++. Bedanya, Rust memeriksa keamanan memori saat kompilasi melalui aturan kepemilikan (ownership) dan peminjaman (borrowing). Kesalahan seperti membaca memori yang sudah dibebaskan atau mengakses data dari dua thread sekaligus ditolak sebelum program sempat dijalankan.
+
+Bahasa ini tidak memiliki garbage collector. Pembersihan memori dilakukan secara deterministik: begitu sebuah nilai keluar dari ruang lingkupnya, memorinya dilepas. Karena itu Rust cocok untuk pekerjaan yang menuntut latensi rendah dan penggunaan memori yang ketat.
+
+Program Rust pertama Anda dapat dilihat di bawah. Tidak perlu memahami seluruh isinya sekarang; perhatikan bahwa strukturnya sederhana dan dapat dibaca.
+
+```rust title="sapaan.rs"
+fn main() {
+    let nama = "Pembelajar Rust";
+    println!("Halo, {nama}! Selamat datang di Rust.");
+}
+```
+
+```text
+Halo, Pembelajar Rust! Selamat datang di Rust.
+```
+
+Baris `fn main()` mendefinisikan titik masuk program, `let nama` membuat variabel, dan `println!` mencetak teks ke terminal. Tanda `!` menunjukkan bahwa `println!` adalah makro, bukan fungsi biasa.
+
+## Sejarah dan Adopsi
+
+Rust dimulai pada tahun 2006 sebagai proyek pribadi Graydon Hoare. Mozilla kemudian mensponsori pengembangannya, dan bahasa ini dipakai untuk bereksperimen membangun mesin peramban yang lebih aman.
+
+- **2006** — Graydon Hoare mulai mengerjakan Rust sebagai proyek pribadi.
+- **2009–2010** — Mozilla mulai mendukung proyek ini secara resmi.
+- **15 Mei 2015** — Rust 1.0 dirilis, menandai janji kompatibilitas ke belakang (backward compatibility).
+- **2021** — Rust Foundation dibentuk untuk mengelola bahasa, ekosistem, dan merek Rust secara netral.
+
+Sejak 1.0, setiap rilis stabil berusaha menjaga kode lama tetap dapat dikompilasi. Inilah alasan banyak perusahaan berani memakai Rust untuk proyek jangka panjang.
+
+## Tiga Janji Utama
+
+Rust dikenal karena tiga janji yang saling menopang. Ketiganya menjadi alasan utama bahasa ini dipilih.
+
+1. **Keamanan memori tanpa garbage collector.** Compiler memastikan tidak ada pointer menggantung, buffer overflow, atau data race. Anda tidak perlu menulis `free` atau menunggu pemindai memori.
+2. **Performa setara C dan C++.** Karena tidak ada runtime berat dan tidak ada GC, biaya abstraksi (zero-cost abstraction) dapat dicapai. Iterator dan generic dirancang agar hasil kompilasinya seefisien kode manual.
+3. **Konkurensi yang aman.** Aturan kepemilikan diperiksa juga pada thread. Compiler menolak program yang berpotensi mengalami data race, sehingga banyak bug konkurensi berubah menjadi kesalahan kompilasi.
+
+Contoh berikut menjalankan pekerjaan di thread terpisah dengan memindahkan (move) data ke dalamnya. Compiler menjamin data tersebut tidak dipakai lagi di thread utama secara bersamaan.
+
+```rust title="thread_aman.rs"
+use std::thread;
+
+fn main() {
+    let data = vec![1, 2, 3, 4, 5];
+    let total: i32 = data.iter().sum();
+
+    let pekerja = thread::spawn(move || total * 2);
+    let hasil = pekerja.join().unwrap();
+
+    println!("Total: {total}, dua kali lipat: {hasil}");
+}
+```
+
+```text
+Total: 15, dua kali lipat: 30
+```
+
+Kata kunci `move` memindahkan kepemilikan `total` ke closure. Setelah itu thread utama tidak boleh menyentuhnya, dan aturan ini ditegakkan oleh compiler, bukan oleh disiplin programmer.
+
+Adopsi Rust pun meluas ke lapisan sistem yang menuntut keandalan tinggi:
+
+- **Android** — komponen sistem di AOSP ditulis dalam Rust untuk mengurangi bug memori.
+- **Windows** — sebagian komponen kernel dan API internal Microsoft memakai Rust.
+- **Kernel Linux** — dukungan Rust masuk ke kernel sejak versi 6.1.
+- **Firefox** — komponen mesin render dan parsing memakai Rust.
+- **Cloudflare** — layanan jaringan seperti Pingora dibangun dengan Rust.
+- **AWS** — Firecracker dan Bottlerocket memanfaatkan Rust untuk virtualisasi dan sistem operasi container.
+
+Daftar ini menunjukkan bahwa Rust dipakai baik untuk perangkat lunak yang berjalan dekat perangkat keras maupun untuk layanan jaringan berskala besar.
+
+## Ekosistem, Tooling, dan Mental Model
+
+Salah satu kekuatan Rust adalah perkakasnya yang terintegrasi. Sebagian besar kebutuhan harian sudah tersedia tanpa konfigurasi tambahan.
+
+- **Cargo** — build tool sekaligus manajer paket. Mengurus kompilasi, dependensi, pengujian, dan dokumentasi.
+- **rustup** — memasang dan mengganti toolchain Rust.
+- **rust-analyzer** — language server yang memberi completion, diagnosa, dan refactoring di editor.
+- **Clippy** — linter yang menyarankan perbaikan idiom dan potensi bug.
+- **rustfmt** — pemformat kode agar gaya penulisan konsisten.
+- **crates.io** — registri paket (crate) publik tempat ribuan pustaka tersedia.
+
+Karena Cargo dan crates.io sudah menjadi standar, menambahkan pustaka biasanya cukup satu baris di `Cargo.toml`.
+
+Rust juga sering dianggap memiliki kurva belajar yang curam. Sebagian besar kesulitan bukan berasal dari sintaks, melainkan dari kebiasaan berpikir yang baru: Anda harus menjelaskan kepada compiler siapa yang memiliki data dan berapa lama data itu dipinjam.
+
+Cara paling produktif adalah menganggap compiler sebagai mentor (compiler as a mentor), bukan musuh. Pesan error Rust biasanya menyebutkan lokasi masalah, penyebabnya, dan kadang langsung memberi saran perbaikan. Membaca pesan itu sampai selesai jauh lebih cepat daripada menebak-nebak.
+
+<Callout type="info" title="Kesalahan kompilasi adalah fitur">
+Di bahasa lain, bug memori baru terlihat saat program berjalan atau, lebih buruk, di produksi. Di Rust, bug tersebut muncul sebagai error saat kompilasi. Rasa frustrasi di awal adalah harga yang dibayar sekali, bukan setiap kali rilis.
+</Callout>
+
+## Prasyarat
+
+Anda tidak perlu menguasai C atau C++ untuk memulai. Yang dibutuhkan hanyalah dasar pemrograman: variabel, fungsi, percabangan, perulangan, dan sedikit pemahaman tentang tipe data. Pengalaman dengan bahasa seperti Python, JavaScript, Go, atau Java sudah cukup.
+
+Jika Anda pernah memakai C atau C++, beberapa konsep seperti stack, heap, dan pointer akan terasa familiar. Namun Rust sengaja dirancang agar aman dipelajari tanpa latar belakang tersebut.
+
+## Cara Memakai Dokumentasi Ini
+
+Dokumentasi ini disusun menjadi sepuluh modul yang sebaiknya diikuti secara berurutan. Setiap modul membangun pemahaman dari modul sebelumnya, sehingga melompat terlalu jauh biasanya menimbulkan kebingungan.
+
+Setiap halaman memiliki bagian **Ringkasan** dan **Latihan** di akhir. Kerjakan latihan sebelum melanjutkan ke halaman berikutnya; menulis kode sendiri adalah cara tercepat untuk menemukan bagian yang belum benar-benar dipahami.
+
+<Cards>
+  <Card title="Instalasi & Persiapan" href="/docs/pengenalan/instalasi">
+    Memasang rustup, mengatur toolchain, dan menyiapkan editor.
+  </Card>
+  <Card title="Program Pertama" href="/docs/pengenalan/hello-world">
+    Menulis, memahami, dan mengompilasi Hello, World!.
+  </Card>
+  <Card title="Cargo" href="/docs/pengenalan/cargo">
+    Mengelola proyek, dependensi, dan perintah harian.
+  </Card>
+</Cards>
+
+Beberapa kebiasaan berikut mempercepat proses belajar secara signifikan.
+
+- **Ketik ulang kode, jangan menyalin.** Mengetik memaksa Anda memperhatikan detail sintaks dan tanda baca.
+- **Baca pesan error sampai habis.** Rust sering menyebutkan nama tipe dan saran perbaikan yang tepat.
+- **Eksperimen dengan mengubah kode.** Hapus satu baris, ubah tipe, lalu amati reaksi compiler.
+- **Gunakan `rustup doc`.** Dokumentasi standar tersedia offline dan dapat dibuka di peramban.
+- **Jangan takut menghapus dan menulis ulang.** Program kecil lebih mudah dipahami daripada program besar yang belum tuntas.
+
+## Ringkasan
+
+- Rust adalah bahasa terkompilasi yang menjamin keamanan memori tanpa garbage collector.
+- Tiga janjinya: keamanan memori, performa setara C/C++, dan konkurensi yang aman.
+- Rust 1.0 dirilis tahun 2015 dan sejak itu menjaga kompatibilitas ke belakang.
+- Rust dipakai di Android, Windows, kernel Linux, Firefox, Cloudflare, dan AWS.
+- Ikuti sepuluh modul secara berurutan dan kerjakan latihan sebelum melanjutkan.
+
+## Latihan
+
+1. Tulis program yang mencetak nama Anda, asal kota, dan alasan Anda ingin belajar Rust, masing-masing di baris terpisah.
+2. Ubah contoh `sapaan.rs` agar menyapa dua orang berbeda menggunakan dua variabel.
+3. Jelaskan dengan kalimat sendiri mengapa tidak adanya garbage collector bukan berarti memori bocor.

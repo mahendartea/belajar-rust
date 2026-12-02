@@ -1,0 +1,49 @@
+---
+title: Struct, Enum & Pattern Matching
+description: Membentuk tipe data sendiri, menambahkan metode, dan membongkar nilai dengan pola
+icon: Boxes
+---
+
+Rust bukan bahasa berorientasi objek klasik, tetapi ia punya cara yang sangat ekspresif untuk
+memodelkan data: struct untuk menggabungkan field, enum untuk menyatakan pilihan, dan pattern
+matching untuk menangani setiap kemungkinan secara eksplisit.
+
+Kombinasi ketiganya membuat banyak bug logika berubah menjadi error kompilasi. Jika sebuah
+enum memiliki lima varian, compiler akan menolak `match` yang hanya menangani empat.
+
+## Yang akan Anda pelajari
+
+- Tiga bentuk struct dan kapan memakai masing-masing.
+- Enum dengan data pada setiap varian, termasuk enum rekursif dengan `Box`.
+- `Option<T>` sebagai pengganti null yang aman.
+- Pattern matching lengkap: literal, range, guard, binding, dan destructuring.
+- Metode, associated function, dan builder pattern sederhana.
+
+<Cards>
+  <Card title="Struct" href="/docs/struktur-data/struct">
+    Named struct, tuple struct, update syntax, dan derive trait umum.
+  </Card>
+  <Card title="Enum & Option" href="/docs/struktur-data/enum">
+    Varian berdata, enum rekursif, dan menghilangkan null.
+  </Card>
+  <Card title="Pattern Matching" href="/docs/struktur-data/pattern-matching">
+    Match exhaustive, if let, while let, dan let else.
+  </Card>
+  <Card title="Metode" href="/docs/struktur-data/metode">
+    Impl block, self, associated function, dan method chaining.
+  </Card>
+</Cards>
+
+## Prasyarat
+
+<Callout type="info" title="Dasar yang dibutuhkan">
+Anda sudah memahami [kepemilikan](/docs/kepemilikan/ownership) dan
+[referensi](/docs/kepemilikan/borrowing). Pemahaman tentang `self` akan bergantung pada
+keduanya.
+</Callout>
+
+## Setelah modul ini
+
+Anda dapat memodelkan domain masalah dengan tipe yang jelas. Modul berikutnya menunjukkan cara
+membuat kode yang bekerja untuk banyak tipe sekaligus melalui
+[generics dan trait](/docs/generics-traits).

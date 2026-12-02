@@ -1,0 +1,179 @@
+---
+title: Modul & Organisasi Kode
+description: Menyusun kode Rust dengan modul, mengatur visibilitas, dan memilih tata letak berkas yang tepat
+icon: FolderTree
+---
+
+Seiring proyek tumbuh, satu berkas tidak lagi cukup. Modul (module) memecah kode menjadi unit yang punya batas jelas, mengatur apa yang boleh diakses dari luar, dan memberi nama lengkap pada setiap item. Cargo kemudian memetakan modul ke berkas di disk.
+
+## Modul dan Hierarki
+
+Kata kunci `mod` mendeklarasikan modul. Modul dapat berisi fungsi, struct, trait, dan modul lain, sehingga terbentuk pohon. Item di dalam modul diakses dengan path yang dipisahkan `::`.
+
+```rust title="src/main.rs"
+mod matematika {
+    pub fn tambah(a: i32, b: i32) -> i32 {
+        a + b
+    }
+
+    pub mod lanjutan {
+        pub fn kuadrat(x: i32) -> i32 {
+            x * x
+        }
+    }
+}
+
+fn main() {
+    println!("{}", matematika::tambah(2, 3));
+    println!("{}", matematika::lanjutan::kuadrat(4));
+}
+```
+
+Modul `matematika` berada di akar crate, dan `lanjutan` adalah anaknya. Tanpa `pub` pada fungsi, item hanya terlihat di dalam modul tempat ia didefinisikan dan turunannya.
+
+## Visibilitas dan pub
+
+Secara default semua item bersifat privat (private). Privat berarti item hanya dapat diakses oleh modul itu sendiri serta modul anaknya, bukan oleh modul induk atau modul saudara.
+
+```rust title="src/lib.rs"
+mod penyimpanan {
+    pub struct Cache {
+        entri: Vec<String>,
+    }
+
+    impl Cache {
+        pub fn baru() -> Self {
+            Cache { entri: Vec::new() }
+        }
+
+        pub(crate) fn jumlah(&self) -> usize {
+            self.entri.len()
+        }
+
+        fn bersihkan(&mut self) {
+            self.entri.clear();
+        }
+    }
+
+    pub(super) fn inisialisasi() -> Cache {
+        Cache::baru()
+    }
+}
+```
+
+Field `entri` tetap privat meskipun struct-nya `pub`, sehingga kode luar tidak dapat merusak isi cache secara langsung. `pub(crate)` membuka akses sampai seluruh crate, sedangkan `pub(super)` hanya sampai modul induk. Gunakan keduanya untuk mempersempit permukaan API.
+
+<Callout type="warn" title="Jangan buka terlalu lebar">
+`pub` pada semua hal membuat batas modul kehilangan makna. Mulailah dari privat, lalu buka hanya yang benar-benar dibutuhkan pemanggil.
+</Callout>
+
+## use, as, dan Path
+
+`use` memendekkan path yang sering dipakai. Kata kunci `as` memberi nama alternatif ketika terjadi benturan nama atau ketika nama asli terlalu panjang.
+
+```rust title="src/main.rs"
+mod jaringan {
+    pub mod http {
+        pub fn kirim(pesan: &str) {
+            println!("mengirim: {}", pesan);
+        }
+    }
+}
+
+use crate::jaringan::http as klien;
+use std::collections::HashMap;
+
+fn main() {
+    klien::kirim("halo");
+
+    let mut hitungan: HashMap<&str, u32> = HashMap::new();
+    hitungan.insert("permintaan", 1);
+    println!("{:?}", hitungan);
+}
+```
+
+Tiga awalan path memiliki arti berbeda. `crate::` menunjuk akar crate saat ini, `super::` menunjuk modul induk, dan `self::` menunjuk modul saat ini. Gunakan `crate::` untuk path absolut yang stabil, dan `super::` ketika modul anak perlu mengakses item saudara melalui induknya.
+
+## Tata Letak Berkas
+
+Cargo memetakan deklarasi `mod` ke berkas. Untuk modul `foo` di crate root, Cargo mencari `src/foo.rs` atau `src/foo/mod.rs`. Bila `foo` memiliki anak `bar`, keduanya dapat disusun seperti berikut.
+
+```text
+src/
+├── lib.rs
+├── foo.rs
+└── foo/
+    └── bar.rs
+```
+
+```rust title="src/lib.rs"
+mod foo;
+
+pub fn jalankan() {
+    foo::bar::sapa();
+}
+```
+
+```rust title="src/foo.rs"
+pub mod bar;
+```
+
+Berkas `src/foo.rs` mendeklarasikan anaknya, dan isi anak berada di `src/foo/bar.rs`. Gaya ini yang dianjurkan untuk kode baru. Gaya lama memakai `src/foo/mod.rs` sebagai ganti `src/foo.rs`; keduanya sah, tetapi jangan mencampurnya dalam satu modul.
+
+Nama berkas mengikuti `snake_case`, sama seperti nama modul. Satu modul sebaiknya memiliki satu tanggung jawab yang jelas, sehingga nama berkas langsung memberi petunjuk isinya.
+
+## Re-export dan mod tests
+
+`pub use` mengekspor ulang item dari modul internal. Dengan begitu struktur internal dapat berubah tanpa memutus path publik yang dipakai pengguna crate.
+
+```rust title="src/lib.rs"
+mod internal {
+    pub fn hitung() -> i32 {
+        42
+    }
+}
+
+pub use internal::hitung;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hitung_mengembalikan_42() {
+        assert_eq!(hitung(), 42);
+    }
+}
+```
+
+Modul `tests` bersifat inline dan hanya dikompilasi saat pengujian karena `#[cfg(test)]`. `use super::*` mengimpor semua item dari modul induk, sehingga test dapat memanggil fungsi privat sekalipun. Pola ini dibahas lebih dalam di [halaman pengujian](/docs/modul-testing/testing).
+
+## main.rs, lib.rs, dan Workspace
+
+Sebuah package dapat memiliki binary crate di `src/main.rs` dan library crate di `src/lib.rs`. Binary adalah program yang dijalankan dan memiliki fungsi `main`. Library adalah kumpulan API yang dipakai binary lain atau crate eksternal.
+
+Bila keduanya ada, binary biasanya memanggil library melalui nama package. Logika yang dapat diuji sebaiknya diletakkan di `src/lib.rs`, sementara `src/main.rs` hanya menangani input dan output.
+
+Untuk proyek besar, beberapa package dapat digabung dalam satu workspace. Workspace berbagi satu berkas `Cargo.lock` dan satu direktori `target`.
+
+```toml title="Cargo.toml"
+[workspace]
+resolver = "2"
+members = ["aplikasi", "pustaka"]
+```
+
+Setiap anggota tetap memiliki `Cargo.toml` sendiri. Dependency antar anggota ditulis dengan path menuju direktori package lain, misalnya path `../pustaka` pada package `aplikasi`, sehingga perubahan langsung terlihat tanpa publikasi ke registry.
+
+## Ringkasan
+
+- `mod` membentuk pohon modul, dan semua item privat secara default.
+- `pub`, `pub(crate)`, dan `pub(super)` mengatur seberapa luas sebuah item terlihat.
+- `use` memendekkan path; `crate::`, `super::`, dan `self::` menentukan titik awal path.
+- Gaya `foo.rs` bersama folder `foo/` adalah tata letak yang dianjurkan untuk modul baru.
+- `pub use` menstabilkan API publik, dan workspace menggabungkan beberapa package.
+
+## Latihan
+
+1. Pecah satu berkas berisi dua fungsi menjadi modul `geometri` dengan submodul `bidang` dan `ruang`.
+2. Tambahkan `pub(crate)` pada sebuah helper dan buktikan bahwa modul lain di crate yang sama tetap dapat memakainya.
+3. Buat workspace berisi package `kalkulator` dan `antarmuka`, lalu hubungkan keduanya lewat dependency `path`.

@@ -1,0 +1,9 @@
+{
+  "title": "Penanganan Error",
+  "icon": "ShieldCheck",
+  "pages": [
+    "index",
+    "panic-dan-result",
+    "custom-error"
+  ]
+}

@@ -1,0 +1,179 @@
+---
+title: Vec, HashMap & Koleksi Lain
+description: Menyimpan banyak nilai dengan vektor, peta hash, peta terurut, dan himpunan
+icon: List
+---
+
+Koleksi standar Rust menyimpan data di heap dan mengelola kapasitasnya otomatis. `Vec<T>` untuk urutan nilai, `HashMap<K, V>` untuk pencarian cepat berdasarkan kunci, `BTreeMap` untuk kunci terurut, dan `HashSet` untuk nilai unik. Memilih koleksi yang tepat membuat kode lebih sederhana dan efisien.
+
+## Vec: Daftar yang Dapat Tumbuh
+
+`Vec<T>` adalah array dinamis. `push` menambah di akhir, `pop` mengambil dari akhir, `len` melaporkan jumlah elemen, dan `is_empty` memeriksa apakah vektor kosong. `iter` menghasilkan iterator pinjaman, `retain` menyisakan elemen yang lolos predikat, `sort` mengurutkan, dan `dedup` membuang duplikat bersebelahan. Urutkan lebih dahulu jika ingin membuang semua duplikat.
+
+```rust title="src/main.rs"
+fn main() {
+    let mut angka = vec![5, 3, 8, 3, 1];
+    angka.push(9);
+    angka.sort();
+    angka.dedup();
+    angka.retain(|n| *n > 2);
+
+    println!("{:?}", angka);
+    println!("{:?}", angka.pop());
+    println!("{} {}", angka.len(), angka.is_empty());
+}
+```
+
+```text
+[3, 5, 8, 9]
+Some(9)
+3 false
+```
+
+## Indexing, get, dan Kapasitas
+
+Indexing dengan tanda kurung siku memberi nilai langsung, tetapi panik jika indeks di luar batas. `get` mengembalikan `Option`, sehingga indeks tidak valid dapat ditangani tanpa menghentikan program. Gunakan indexing ketika indeks dijamin valid, dan `get` ketika indeks berasal dari masukan pengguna.
+
+Vektor menyimpan elemen berurutan di memori. Saat kapasitas penuh, vektor mengalokasikan buffer baru dan memindahkan isinya. Jika jumlah elemen diketahui, `Vec::with_capacity` atau `reserve` menghindari realokasi berulang. Makro `vec!` membuat vektor berisi nilai awal.
+
+```rust title="src/main.rs"
+fn main() {
+    let data = vec![10, 20, 30];
+    println!("{:?} {:?}", data.get(1), data.get(5));
+
+    let siap: Vec<i32> = Vec::with_capacity(100);
+    println!("{}", siap.capacity() >= 100);
+
+    let nama = vec!["Sari"; 3];
+    println!("{:?}", nama);
+}
+```
+
+```text
+Some(20) None
+true
+["Sari", "Sari", "Sari"]
+```
+
+## HashMap: Kunci ke Nilai
+
+`HashMap<K, V>` menyimpan pasangan kunci dan nilai dengan pencarian rata-rata konstan. Kunci harus mengimplementasikan `Eq` dan `Hash`; tipe seperti `String`, `&str`, dan bilangan bulat sudah memenuhi. `insert` menimpa nilai lama jika kunci sudah ada, `get` mengembalikan `Option<&V>`, `get_mut` mengembalikan `Option<&mut V>`, dan `remove` menghapus pasangan. Iterasi `for (kunci, nilai) in &stok` menghasilkan pinjaman pasangan.
+
+```rust title="src/main.rs"
+use std::collections::HashMap;
+
+fn main() {
+    let mut stok = HashMap::new();
+    stok.insert("apel", 10);
+    stok.insert("jeruk", 5);
+
+    if let Some(jumlah) = stok.get_mut("jeruk") {
+        *jumlah += 3;
+    }
+    stok.remove("apel");
+
+    println!("{:?}", stok.get("jeruk"));
+    println!("{} {}", stok.contains_key("apel"), stok.len());
+}
+```
+
+```text
+Some(8)
+false 1
+```
+
+## Entry API
+
+Entry API memeriksa keberadaan kunci dan mengubah nilainya dalam satu langkah. `or_insert` menyisipkan nilai default jika kunci belum ada dan mengembalikan `&mut V`. `and_modify` mengubah nilai yang sudah ada sebelum `or_insert` dijalankan. Pola `entry(kunci).or_insert(0)` sangat umum untuk penghitung karena hasilnya dapat langsung dinaikkan dengan `+=`.
+
+```rust title="src/main.rs"
+use std::collections::HashMap;
+
+fn main() {
+    let mut skor = HashMap::new();
+
+    *skor.entry("budi").or_insert(0) += 10;
+    *skor.entry("budi").or_insert(0) += 5;
+    skor.entry("sari").and_modify(|s| *s += 2).or_insert(7);
+
+    println!("{:?}", skor.get("budi"));
+    println!("{:?}", skor.get("sari"));
+}
+```
+
+```text
+Some(15)
+Some(7)
+```
+
+## BTreeMap dan HashSet
+
+`BTreeMap<K, V>` menyimpan kunci terurut. Operasinya sedikit lebih lambat daripada `HashMap`, tetapi iterasi selalu stabil dan mendukung rentang kunci, sehingga cocok untuk laporan terurut. `HashSet<T>` menyimpan nilai unik dan mendukung `insert`, `contains`, serta operasi irisan dan gabungan.
+
+```rust title="src/main.rs"
+use std::collections::{BTreeMap, HashSet};
+
+fn main() {
+    let mut peringkat = BTreeMap::new();
+    peringkat.insert(3, "Budi");
+    peringkat.insert(1, "Sari");
+
+    for (posisi, nama) in &peringkat {
+        println!("{}: {}", posisi, nama);
+    }
+
+    let a: HashSet<i32> = [1, 2, 3].into_iter().collect();
+    let b: HashSet<i32> = [3, 4].into_iter().collect();
+    let irisan: HashSet<i32> = a.intersection(&b).copied().collect();
+    println!("{:?}", irisan);
+}
+```
+
+```text
+1: Sari
+3: Budi
+{3}
+```
+
+## Studi Kasus: Frekuensi dan Pengelompokan
+
+Penghitung frekuensi menggabungkan iterasi, `HashMap`, dan entry API. Setiap kata menjadi kunci, dan nilainya bertambah setiap kali kata ditemukan. Untuk mengelompokkan data, gunakan `HashMap` bernilai `Vec`; `or_default` menyisipkan vektor kosong jika kunci belum ada, lalu `push` menambahkan anggota.
+
+```rust title="src/main.rs"
+use std::collections::HashMap;
+
+fn main() {
+    let teks = "rust cepat rust aman rust";
+    let mut frekuensi = HashMap::new();
+    for kata in teks.split_whitespace() {
+        *frekuensi.entry(kata).or_insert(0) += 1;
+    }
+    println!("{:?}", frekuensi.get("rust"));
+
+    let data = vec![("buah", "apel"), ("sayur", "bayam"), ("buah", "jeruk")];
+    let mut kelompok: HashMap<&str, Vec<&str>> = HashMap::new();
+    for (kategori, nama) in data {
+        kelompok.entry(kategori).or_default().push(nama);
+    }
+    println!("{:?}", kelompok.get("buah"));
+}
+```
+
+```text
+Some(3)
+Some(["apel", "jeruk"])
+```
+
+## Ringkasan
+
+- `Vec<T>` adalah array dinamis dengan `push`, `pop`, `get`, dan `retain`.
+- Indexing panik di luar batas; `get` mengembalikan `Option` yang aman.
+- `HashMap` menyediakan pencarian cepat; entry API merapikan penyisipan bersyarat.
+- `BTreeMap` menjaga urutan kunci, sedangkan `HashSet` menyimpan nilai unik.
+- Semua koleksi standar menyimpan data di heap dan tumbuh otomatis.
+
+## Latihan
+
+1. Buat vektor berisi 20 bilangan, buang nilai ganjil dengan `retain`, lalu urutkan dan cetak hasilnya.
+2. Gunakan `HashMap` untuk menghitung frekuensi setiap huruf dalam sebuah kalimat, lalu tampilkan huruf dengan frekuensi tertinggi.
+3. Kelompokkan daftar siswa berdasarkan kelas menggunakan `BTreeMap` agar hasil cetak selalu terurut berdasarkan nama kelas.

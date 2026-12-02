@@ -1,0 +1,180 @@
+---
+title: "Slice: &str dan &[T]"
+description: "Memakai slice untuk melihat sebagian data tanpa mengambil alih kepemilikannya"
+icon: "Scissors"
+---
+
+Slice adalah pandangan (view) ke sebagian data yang dimiliki pihak lain. Ia tidak menyalin dan tidak memiliki, sehingga murah dipakai untuk membaca potongan koleksi maupun teks. Halaman ini membahas `&[T]` untuk koleksi dan `&str` untuk teks UTF-8.
+
+## Slice sebagai Pandangan Tanpa Kepemilikan
+
+Slice ditulis sebagai `&[T]`, yaitu referensi ke deretan nilai bertipe `T`. Karena hanya meminjam, slice tidak pernah membebaskan data aslinya. Data harus tetap hidup selama slice dipakai.
+
+```rust title="src/main.rs"
+fn jumlah(data: &[i32]) -> i32 {
+    data.iter().sum()
+}
+
+fn main() {
+    let angka = vec![1, 2, 3, 4];
+    let potong = &angka[1..3];
+    println!("{}", jumlah(potong));
+    println!("{}", jumlah(&angka));
+}
+```
+
+Slice `potong` hanya mengetahui alamat awal dan panjang. Ia tidak tahu apakah datanya berasal dari `Vec`, array, atau buffer lain.
+
+## Slice dari Array dan Vec
+
+Anda membuat slice dengan rentang (range), misalnya `&data[1..4]`. Rentang `1..4` mencakup indeks 1, 2, dan 3, tetapi tidak indeks 4. Rentang juga bisa terbuka, seperti `&data[2..]` atau `&data[..3]`.
+
+```rust title="src/main.rs"
+fn main() {
+    let data = [10, 20, 30, 40, 50];
+    let tengah: &[i32] = &data[1..4];
+    println!("{:?}", tengah);
+    println!("{:?}", &data[..2]);
+}
+```
+
+```text
+[20, 30, 40]
+[10, 20]
+```
+
+Indeks di luar batas tidak menghasilkan nilai kosong. Program akan panik saat runtime, bukan saat kompilasi, karena panjang data baru diketahui ketika program berjalan.
+
+```rust title="src/main.rs"
+fn main() {
+    let data = vec![1, 2, 3];
+    let salah = &data[0..5];
+    println!("{:?}", salah);
+}
+```
+
+<Callout type="warn" title="Periksa panjang lebih dulu">
+Gunakan `get(rentang)` bila batas belum pasti. `data.get(0..5)` mengembalikan `Option`, sehingga Anda bisa menangani kasus di luar batas tanpa membuat program berhenti.
+</Callout>
+
+## String Slice dan UTF-8
+
+`&str` adalah slice teks yang dijamin valid UTF-8. String di Rust selalu UTF-8, sehingga satu karakter bisa memakan lebih dari satu byte. Indeks pada `&str` selalu berarti indeks byte, bukan indeks karakter.
+
+```rust title="src/main.rs"
+fn main() {
+    let teks = String::from("halo dunia");
+    let awal: &str = &teks[0..4];
+    let akhir = &teks[5..];
+    println!("{awal} {akhir}");
+}
+```
+
+`&String` bisa dipakai di tempat yang meminta `&str` berkat deref coercion (pemaksaan deref). Compiler mengubah `&String` menjadi `&str` secara otomatis, sehingga Anda tidak perlu menulis konversi manual saat memanggil fungsi yang menerima `&str`.
+
+## Fungsi Generik dengan Slice
+
+Parameter `&[T]` membuat fungsi berlaku untuk semua koleksi yang bisa dipotong, tanpa menyalin data. Ini alasan banyak fungsi standar menerima slice, bukan `Vec`.
+
+```rust title="src/main.rs"
+fn rata_rata(data: &[f64]) -> f64 {
+    if data.is_empty() {
+        return 0.0;
+    }
+    let total: f64 = data.iter().sum();
+    total / data.len() as f64
+}
+
+fn main() {
+    let nilai = vec![80.0, 90.0, 100.0];
+    let cadangan = [70.0, 75.0];
+    println!("{:.2}", rata_rata(&nilai));
+    println!("{:.2}", rata_rata(&cadangan));
+}
+```
+
+Fungsi `rata_rata` tidak peduli dari mana datanya berasal. Anda bisa mengirim `&Vec<f64>`, `&[f64; 2]`, atau potongan `&nilai[1..]`.
+
+## Menjelajahi Slice
+
+Slice menyediakan banyak method siap pakai. Beberapa yang paling sering dipakai adalah `first`, `last`, `split_at`, `chunks`, `windows`, dan `iter`.
+
+```rust title="src/main.rs"
+fn main() {
+    let data = [1, 2, 3, 4, 5];
+
+    println!("{:?}", data.first());
+    println!("{:?}", data.last());
+
+    let (kiri, kanan) = data.split_at(2);
+    println!("{:?} {:?}", kiri, kanan);
+
+    for kelompok in data.chunks(2) {
+        println!("kelompok {:?}", kelompok);
+    }
+
+    for pasangan in data.windows(2) {
+        println!("pasangan {:?}", pasangan);
+    }
+}
+```
+
+`chunks(2)` membagi data menjadi potongan berukuran dua tanpa tumpang tindih, sedangkan `windows(2)` menggeser jendela satu elemen sehingga potongan saling tumpang tindih. Keduanya mengembalikan iterator, jadi Anda bisa memakainya dalam `for`.
+
+## Memotong String dengan Aman
+
+Memotong `&str` di tengah karakter UTF-8 akan membuat program panik. Karakter seperti `é` atau emoji memakai dua byte atau lebih.
+
+```rust title="src/main.rs"
+fn main() {
+    let teks = "café";
+    println!("{}", teks.len()); // 5 byte
+    let rusak = &teks[0..4];    // memotong di tengah é
+    println!("{rusak}");
+}
+```
+
+```text
+thread 'main' panicked at src/main.rs:4:17:
+byte index 4 is not a char boundary; it is inside 'é' (bytes 3..5) of `café`
+```
+
+Untuk bekerja per karakter, gunakan `chars()` dan `char_indices()`. Untuk memotong dengan aman, mundurkan batas sampai berada di char boundary.
+
+```rust title="src/main.rs"
+fn potong_kata(teks: &str, batas: usize) -> &str {
+    if teks.len() <= batas {
+        return teks;
+    }
+    let mut akhir = batas;
+    while !teks.is_char_boundary(akhir) {
+        akhir -= 1;
+    }
+    &teks[..akhir]
+}
+
+fn main() {
+    let kalimat = "Halo, dunia!";
+    println!("{}", potong_kata(kalimat, 8));
+
+    for (i, c) in "café".char_indices() {
+        println!("{i}: {c}");
+    }
+}
+```
+
+`is_char_boundary` memastikan posisi aman untuk dipotong, sehingga fungsi tidak pernah panik. Bandingkan dengan pengindeksan byte langsung yang cepat tetapi berisiko.
+
+## Ringkasan
+
+- Slice adalah pandangan tanpa kepemilikan ke sebagian data; `&[T]` untuk koleksi, `&str` untuk teks.
+- Rentang `a..b` mengambil indeks `a` sampai sebelum `b`, dan panik bila melewati batas.
+- `&String` dapat dipakai sebagai `&str` melalui deref coercion.
+- Parameter `&[T]` membuat fungsi fleksibel untuk `Vec`, array, dan potongan data.
+- Indeks pada `&str` berbasis byte; gunakan `is_char_boundary` atau `chars()` agar aman.
+
+## Latihan
+
+1. Tulis fungsi `maksimum(&[i32]) -> Option<i32>` yang mengembalikan `None` untuk slice kosong, lalu uji dengan `Vec` dan array.
+2. Buat fungsi `potong_awal(&str, usize) -> &str` yang mengembalikan potongan aman sepanjang maksimal `n` byte tanpa memotong karakter.
+3. Gunakan `windows(3)` untuk menghitung berapa banyak tripel berurutan yang jumlahnya lebih dari 10 pada sebuah array.

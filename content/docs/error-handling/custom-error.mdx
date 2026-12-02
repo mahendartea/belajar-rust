@@ -1,0 +1,180 @@
+---
+title: Membuat Tipe Error Sendiri
+description: Merancang enum error yang jelas, lalu memilih thiserror, anyhow, atau implementasi manual
+icon: Bug
+---
+
+Ketika sebuah library gagal, pemanggilnya perlu tahu apa yang salah dan bagaimana bereaksi. Mengembalikan `String` menghapus informasi itu. Tipe error sendiri mengubah kegagalan menjadi data yang dapat dicocokkan, diteruskan, dan ditampilkan dengan baik.
+
+## Mengapa Perlu Tipe Error Sendiri
+
+`String` mudah dibuat, tetapi pemanggil tidak dapat membedakan "berkas tidak ditemukan" dari "format salah" tanpa memeriksa isi teks. Enum error memberi variant yang bermakna, sehingga logika penanganan menjadi eksplisit dan aman saat kode berevolusi.
+
+## Enum Error dan Implementasi Manual
+
+Mulailah dari enum yang mencerminkan kegagalan nyata di domain Anda. Implementasikan `Display` untuk pesan manusia, `Error` untuk integrasi dengan ekosistem, dan `From` agar operator `?` dapat mengonversi error lain secara otomatis.
+
+```rust title="src/lib.rs"
+use std::fmt;
+use std::num::ParseIntError;
+
+#[derive(Debug)]
+pub enum ConfigError {
+    TidakDitemukan(String),
+    FormatTidakValid { baris: usize, pesan: String },
+    AngkaTidakValid(ParseIntError),
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ConfigError::TidakDitemukan(path) => write!(f, "berkas tidak ditemukan: {}", path),
+            ConfigError::FormatTidakValid { baris, pesan } => {
+                write!(f, "baris {} tidak valid: {}", baris, pesan)
+            }
+            ConfigError::AngkaTidakValid(e) => write!(f, "angka tidak valid: {}", e),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ConfigError::AngkaTidakValid(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<ParseIntError> for ConfigError {
+    fn from(e: ParseIntError) -> Self {
+        ConfigError::AngkaTidakValid(e)
+    }
+}
+```
+
+`Debug` wajib ada karena trait `Error` membutuhkannya. Metode `source` menyimpan rantai penyebab: alat pelaporan dapat menelusuri error tingkat atas sampai akar masalahnya. Implementasi `From` inilah yang dipanggil oleh `?` ketika tipe errornya berbeda.
+
+## thiserror untuk Library
+
+Menulis implementasi di atas berulang setiap kali ada enum baru. Crate `thiserror` menghasilkan `Display`, `Error`, dan `From` melalui derive, tanpa menambah beban saat runtime.
+
+```rust title="src/lib.rs"
+use thiserror::Error;
+#[derive(Debug, Error)]
+pub enum ConfigError {
+    #[error("berkas konfigurasi tidak ditemukan: {0}")]
+    TidakDitemukan(String),
+    #[error("format tidak valid pada baris {baris}: {pesan}")]
+    FormatTidakValid { baris: usize, pesan: String },
+    #[error("angka tidak valid")]
+    AngkaTidakValid(#[from] std::num::ParseIntError),
+}
+```
+
+Atribut pesan pada `thiserror` merujuk field lewat indeks posisional atau nama field. Atribut `#[from]` membuat implementasi `From` sekaligus menandai error asal sebagai `source`, sehingga rantai penyebab tetap utuh.
+
+<Callout type="info" title="Kapan memakai thiserror">
+Pilih `thiserror` untuk library atau crate yang dipakai pihak lain. Pemanggil mendapat tipe error konkret yang dapat dicocokkan, sementara Anda tidak menulis boilerplate.
+</Callout>
+
+## anyhow untuk Aplikasi
+
+Aplikasi biasanya tidak perlu membedakan setiap error secara terprogram; ia perlu menambahkan konteks dan menampilkannya dengan jelas. Di sinilah `anyhow` berguna.
+
+```rust title="src/main.rs"
+use anyhow::{bail, Context, Result};
+use std::fs;
+
+fn muat_port(path: &str) -> Result<u16> {
+    let isi = fs::read_to_string(path)
+        .with_context(|| format!("gagal membuka {}", path))?;
+    let port: u16 = isi
+        .trim()
+        .parse()
+        .context("port harus berupa angka 0 sampai 65535")?;
+    if port == 0 {
+        bail!("port 0 tidak dapat dipakai");
+    }
+    Ok(port)
+}
+
+fn main() -> Result<()> {
+    let port = muat_port("server.conf")?;
+    println!("server berjalan pada port {}", port);
+    Ok(())
+}
+```
+
+Alias `Result` dari `anyhow` hanya memiliki satu parameter, karena tipe errornya sudah ditetapkan. Metode `context` menambahkan lapisan keterangan pada error yang ada, sedangkan `bail!` langsung mengembalikan error baru. Makro `anyhow!` berguna saat Anda perlu membuat error ad hoc dengan format tertentu.
+
+## Box dyn Error dan Panduan Memilih
+
+Alternatif paling sederhana adalah `Box<dyn Error>`. Tipe ini menampung error apa pun tanpa membedakan variant, cukup untuk skrip kecil. Karena `ParseIntError` dan `io::Error` sama-sama mengimplementasikan `Error`, keduanya dapat dikembalikan dari fungsi yang sama lewat konversi otomatis pada `?`.
+
+Panduan singkatnya: gunakan enum manual atau `thiserror` bila pemanggil perlu membedakan kegagalan; gunakan `anyhow` bila yang penting adalah konteks dan pesan; gunakan `Box<dyn Error>` untuk program kecil yang tidak ingin menambah dependensi.
+
+## Studi Kasus: Parser Konfigurasi
+
+Contoh berikut menggabungkan semuanya. Parser menerima teks berformat `kunci=nilai`, mengembalikan struct yang tervalidasi, dan melaporkan setiap kegagalan dengan variant yang spesifik.
+
+```rust title="src/lib.rs"
+use std::str::FromStr;
+#[derive(Debug, PartialEq)]
+pub struct Konfigurasi {
+    pub nama: String,
+    pub port: u16,
+}
+#[derive(Debug, PartialEq)]
+pub enum ParseError {
+    BarisTidakLengkap(usize),
+    KunciTidakDikenal(String),
+    PortTidakValid(String),
+    NamaKosong,
+}
+
+impl FromStr for Konfigurasi {
+    type Err = ParseError;
+
+    fn from_str(teks: &str) -> Result<Self, Self::Err> {
+        let mut nama = String::new();
+        let mut port = 8080;
+        for (i, baris) in teks.lines().enumerate() {
+            let nomor = i + 1;
+            let Some((kunci, nilai)) = baris.split_once('=') else {
+                return Err(ParseError::BarisTidakLengkap(nomor));
+            };
+            match kunci.trim() {
+                "nama" => nama = nilai.trim().to_string(),
+                "port" => {
+                    port = nilai
+                        .trim()
+                        .parse()
+                        .map_err(|_| ParseError::PortTidakValid(nilai.to_string()))?;
+                }
+                lain => return Err(ParseError::KunciTidakDikenal(lain.to_string())),
+            }
+        }
+        if nama.is_empty() {
+            return Err(ParseError::NamaKosong);
+        }
+        Ok(Konfigurasi { nama, port })
+    }
+}
+```
+
+Setiap variant membawa data yang relevan: nomor baris, nama kunci, atau nilai yang gagal. Pemanggil dapat mencocokkan `ParseError::PortTidakValid` dan menampilkan petunjuk khusus, sesuatu yang mustahil dilakukan bila error hanya berupa `String`.
+
+## Ringkasan
+
+- Enum error memberi variant bermakna dan memungkinkan pemanggil bereaksi secara spesifik.
+- Implementasi manual memerlukan `Debug`, `Display`, `Error`, dan `From` untuk integrasi dengan `?`.
+- `thiserror` menghilangkan boilerplate tersebut dan cocok untuk library.
+- `anyhow` menambahkan konteks dengan mudah dan cocok untuk aplikasi.
+- `Box<dyn Error>` adalah pilihan ringan saat tipe error tidak perlu dibedakan.
+
+## Latihan
+
+1. Tambahkan variant `PortDiLuarRentang(u32)` pada `ParseError` dan tolak port di atas 65535.
+2. Tulis ulang `ConfigError` memakai `thiserror`, lalu pastikan `source()` tetap mengembalikan `ParseIntError`.
+3. Buat fungsi aplikasi yang memakai `anyhow::Context` untuk melaporkan berkas mana yang gagal dibaca beserta lokasinya.

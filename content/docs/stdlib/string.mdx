@@ -1,0 +1,175 @@
+---
+title: String & &str
+description: Memahami teks milik sendiri dan pinjaman teks, serta cara mengolah UTF-8 dengan aman
+icon: Type
+---
+
+Teks di Rust diwakili dua tipe utama: `String` yang memiliki datanya di heap, dan `&str` yang meminjam potongan teks. Memahami perbedaannya membuat Anda dapat memilih tipe yang tepat dan menulis fungsi yang hemat alokasi.
+
+## Dua Tipe String
+
+`String` dapat tumbuh dan memiliki isinya. Ketika variabelnya keluar dari lingkup, memorinya dibebaskan. `&str` adalah slice `str` yang dipinjam; ia tidak memiliki data, hanya menunjuk ke teks milik pihak lain. Literal seperti `"halo"` bertipe `&str` dan disimpan di dalam program yang sudah dikompilasi.
+
+```rust title="src/main.rs"
+fn main() {
+    let dimiliki: String = String::from("halo");
+    let dipinjam: &str = &dimiliki;
+
+    println!("{} {}", dimiliki, dipinjam);
+    println!("panjang: {}", dimiliki.len());
+}
+```
+
+```text
+halo halo
+panjang: 4
+```
+
+`String` dapat diubah selama variabelnya `mut`, sedangkan `&str` hanya dapat dibaca.
+
+## Membuat dan Menggabungkan Teks
+
+`String::from` mengubah literal menjadi `String`, `.to_string()` bekerja pada tipe yang dapat diformat, dan `format!` menyusun teks dari beberapa bagian tanpa mengambil kepemilikan argumennya.
+
+Untuk menambah isi `String` yang sudah ada, gunakan `push_str` untuk potongan teks dan `push` untuk satu karakter. Operator `+` juga dapat dipakai, tetapi ia mengambil kepemilikan `String` di sebelah kiri sehingga variabel tersebut tidak dapat dipakai lagi.
+
+```rust title="src/main.rs"
+fn main() {
+    let a = String::from("Belajar");
+    let b = "Rust".to_string();
+    let judul = format!("{} {}", a, b);
+
+    let mut kalimat = String::from("Halo");
+    kalimat.push_str(", dunia");
+    kalimat.push('!');
+
+    let lengkap = judul + " bersama";
+    println!("{}", kalimat);
+    println!("{}", lengkap);
+}
+```
+
+```text
+Halo, dunia!
+Belajar Rust bersama
+```
+
+Jika kedua nilai harus tetap hidup, gunakan `format!` atau `push_str` pada salinan, bukan operator `+`.
+
+## Meminjam Teks dengan &str
+
+Anda dapat memperoleh `&str` dari `String` dengan `&s` atau `s.as_str()`. Keduanya tidak menyalin data, hanya meminjam seluruh isi. Fungsi yang hanya membaca teks sebaiknya menerima `&str` agar dapat dipanggil dengan literal maupun `String`.
+
+```rust title="src/main.rs"
+fn sapa(nama: &str) {
+    println!("Halo, {}!", nama);
+}
+
+fn main() {
+    let nama = String::from("Sari");
+    sapa(&nama);
+    sapa(nama.as_str());
+    sapa("Budi");
+}
+```
+
+Fungsi yang perlu menyimpan atau mengembalikan teks baru memakai `String`; parameter baca saja memakai `&str`.
+
+## Indexing Tidak Diizinkan
+
+Rust menolak `s[0]` karena teks disimpan sebagai UTF-8 dan satu karakter belum tentu satu byte. Slicing dengan rentang byte diperbolehkan, tetapi panik jika batasnya tidak berada pada batas karakter.
+
+Huruf `é` memakai dua byte, sedangkan `R` memakai satu byte. Karena itu, panjang byte tidak sama dengan jumlah karakter yang dilihat pengguna. Gunakan `chars()` untuk bekerja per karakter dan `bytes()` untuk byte mentah.
+
+```rust title="src/main.rs"
+fn main() {
+    let kata = "é";
+    println!("byte: {}", kata.len());
+    println!("karakter: {}", kata.chars().count());
+
+    let kalimat = String::from("Rust");
+    println!("{}", &kalimat[0..2]);
+}
+```
+
+```text
+byte: 2
+karakter: 1
+Rust
+```
+
+## Iterasi, Metode, dan Parsing
+
+Iterasi `chars()` menghasilkan `char` yang valid. Untuk membalik teks tanpa merusak karakter, kumpulkan hasil `chars().rev()`. Metode seperti `split_whitespace` dan `lines` memecah teks berdasarkan aturan yang aman untuk Unicode.
+
+Metode yang sering dipakai: `trim` membuang spasi di kedua ujung, `contains` memeriksa keberadaan pola, `starts_with` memeriksa awalan, `split` memecah berdasarkan pemisah, dan `replace` menghasilkan `String` baru dengan penggantian.
+
+```rust title="src/main.rs"
+fn balik(teks: &str) -> String {
+    teks.chars().rev().collect()
+}
+
+fn hitung_kata(teks: &str) -> usize {
+    teks.split_whitespace().count()
+}
+
+fn main() {
+    println!("{}", balik("Belajar Rust"));
+    println!("{}", hitung_kata("  satu dua   tiga "));
+
+    let catatan = "  rust itu menyenangkan  ".trim();
+    println!("{}", catatan.contains("menyenangkan"));
+    println!("{}", catatan.replace("menyenangkan", "hebat"));
+
+    for baris in "satu\ndua".lines() {
+        println!("baris: {}", baris);
+    }
+}
+```
+
+```text
+tsuR rajaleB
+3
+true
+rust itu hebat
+baris: satu
+baris: dua
+```
+
+`split_whitespace` mengabaikan spasi berlebih, sehingga jumlah kata tetap akurat meskipun teks memiliki spasi ganda.
+
+`parse` mengubah teks menjadi tipe lain dan mengembalikan `Result`, sehingga masukan tidak valid dapat ditangani dengan `?` atau `match`. Tanda `::<i32>` diperlukan karena `parse` generik dan compiler perlu tahu tipe tujuan.
+
+```rust title="src/main.rs"
+fn main() {
+    let angka = "42".parse::<i32>();
+    println!("{:?}", angka);
+
+    let gagal = "empat puluh dua".parse::<i32>();
+    println!("{}", gagal.is_err());
+}
+```
+
+Anotasi tipe pada variabel, seperti `let angka: i32`, juga dapat membantu inference tanpa turbofish.
+
+## Kapan Memakai &str
+
+Gunakan `&str` untuk parameter yang hanya membaca teks. Tipe ini menerima literal, `String`, dan potongan teks tanpa memaksa pemanggil menyerahkan kepemilikan atau mengalokasikan salinan. Gunakan `String` ketika fungsi perlu menyimpan, mengubah, atau mengembalikan teks sebagai nilai baru.
+
+<Callout type="info" title="Aturan praktis">
+Parameter baca saja memakai `&str`; nilai yang dimiliki atau dikembalikan memakai `String`. Konversi dari `String` ke `&str` murah karena hanya meminjam.
+</Callout>
+
+## Ringkasan
+
+- `String` memiliki data di heap dan dapat tumbuh; `&str` meminjam teks.
+- `String::from`, `to_string`, dan `format!` membentuk teks baru.
+- `push_str`, `push`, dan `format!` menggabungkan teks dengan aman.
+- Indexing `String` tidak diizinkan karena teks disimpan sebagai UTF-8.
+- Gunakan `chars()` untuk per karakter dan `&str` untuk parameter baca saja.
+
+## Latihan
+
+1. Tulis fungsi yang menerima `&str` dan mengembalikan jumlah huruf vokal menggunakan `chars()` dan `filter`.
+2. Buat fungsi yang memecah kalimat menjadi kata, mengubah setiap kata menjadi berhuruf kapital di awal, lalu menggabungkannya kembali.
+3. Baca angka dari `std::io`, parse dengan `parse::<i32>()`, dan tangani kegagalannya tanpa `unwrap`.

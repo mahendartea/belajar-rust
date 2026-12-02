@@ -1,0 +1,160 @@
+---
+title: "Lifetime & Umur Referensi"
+description: "Menjelaskan hubungan umur antar referensi dengan anotasi lifetime agar compiler dapat membuktikan keamanannya"
+icon: "Link"
+---
+
+Lifetime (umur referensi) adalah cara Rust membuktikan bahwa setiap referensi hidup cukup lama. Anotasi lifetime tidak mengubah kapan data dibebaskan; ia hanya mendeskripsikan hubungan antar referensi. Halaman ini menunjukkan kapan anotasi itu dibutuhkan dan bagaimana membacanya.
+
+## Mengapa Lifetime Diperlukan
+
+Bayangkan sebuah fungsi yang memilih teks terpanjang dari dua input dan mengembalikan referensi ke salah satunya. Compiler perlu tahu apakah hasilnya boleh dipakai selama `x` hidup, selama `y` hidup, atau keduanya. Tanpa keterangan, compiler menolak menebak.
+
+```rust title="src/main.rs"
+fn terpanjang(x: &str, y: &str) -> &str {
+    if x.len() > y.len() { x } else { y }
+}
+
+fn main() {
+    let hasil = terpanjang("pendek", "jauh lebih panjang");
+    println!("{hasil}");
+}
+```
+
+```text
+error[E0106]: missing lifetime specifier
+ --> src/main.rs:1:36
+  |
+1 | fn terpanjang(x: &str, y: &str) -> &str {
+  |                  ----     ----     ^ expected named lifetime parameter
+  |
+  = help: this function's return type contains a borrowed value, but the
+          signature does not say whether it is borrowed from `x` or `y`
+```
+
+Pesan ini bukan berarti program salah secara logika. Compiler hanya belum punya bukti bahwa referensi yang dikembalikan tidak akan menggantung.
+
+## Sintaks Anotasi dan Makna "Minimal Selama"
+
+Anotasi lifetime ditulis dengan tanda petik diikuti nama, seperti `'a`. Nama ini bebas; `'a`, `'b`, dan seterusnya hanyalah label.
+
+```rust title="src/main.rs"
+fn terpanjang<'a>(x: &'a str, y: &'a str) -> &'a str {
+    if x.len() > y.len() { x } else { y }
+}
+
+fn main() {
+    let luar = String::from("panjang sekali");
+    {
+        let dalam = String::from("pendek");
+        let hasil = terpanjang(&luar, &dalam);
+        println!("{hasil}");
+    }
+}
+```
+
+Penting dipahami: `'a` tidak berarti "hidup selamanya". Ia berarti "minimal selama `'a`", yaitu selama kedua input masih valid. Compiler memilih umur terpendek yang memenuhi syarat, sehingga hasil `terpanjang` hanya boleh dipakai selama `luar` dan `dalam` sama-sama hidup.
+
+<Callout type="warn" title="Lifetime bukan perpanjang umur">
+Anotasi lifetime tidak membuat data hidup lebih lama. Ia hanya memberi tahu compiler tentang relasi yang sudah ada. Jika data benar-benar tidak cukup lama, satu-satunya solusi adalah mengubah kepemilikan atau menyalin nilainya.
+</Callout>
+
+## Lifetime pada Struct
+
+Struct juga bisa menyimpan referensi, dan di situlah anotasi lifetime wajib ditulis. Struct semacam ini tidak boleh hidup lebih lama daripada data yang dipinjamnya.
+
+```rust title="src/main.rs"
+struct Kutipan<'a> {
+    teks: &'a str,
+    penulis: &'a str,
+}
+
+fn main() {
+    let isi = String::from("Belajar itu perjalanan.");
+    let kutipan = Kutipan {
+        teks: &isi,
+        penulis: "Anonim",
+    };
+    println!("{} — {}", kutipan.teks, kutipan.penulis);
+}
+```
+
+Jika `isi` di-drop sebelum `kutipan` selesai dipakai, compiler akan menolak. Ini yang membuat struct dengan referensi tetap aman tanpa pemeriksaan saat runtime.
+
+## Aturan Elision
+
+Menulis lifetime di setiap fungsi akan melelahkan, jadi Rust memiliki aturan elision (penghilangan). Ada tiga aturan:
+
+1. Setiap parameter referensi mendapat lifetime sendiri secara implisit.
+2. Jika hanya ada satu lifetime pada parameter, lifetime itu dipakai untuk semua nilai kembalian referensi.
+3. Jika ada parameter `&self` atau `&mut self`, lifetime `self` dipakai untuk nilai kembalian referensi.
+
+Karena aturan kedua, fungsi berikut tidak perlu anotasi eksplisit.
+
+```rust title="src/main.rs"
+fn kata_pertama(kalimat: &str) -> &str {
+    kalimat.split(' ').next().unwrap_or("")
+}
+
+fn main() {
+    let kalimat = String::from("Rust menjaga memori");
+    println!("{}", kata_pertama(&kalimat));
+}
+```
+
+Satu input referensi, satu output referensi, sehingga compiler menyimpulkan keduanya berbagi lifetime yang sama. Aturan ketiga bekerja pada method:
+
+```rust title="src/main.rs"
+struct Teks<'a> {
+    isi: &'a str,
+}
+
+impl<'a> Teks<'a> {
+    fn isi(&self) -> &str {
+        self.isi
+    }
+}
+
+fn main() {
+    let teks = Teks { isi: "halo" };
+    println!("{}", teks.isi());
+}
+```
+
+Anotasi eksplisit baru diperlukan ketika ada dua atau lebih input referensi dan output tidak jelas berasal dari mana, seperti pada `terpanjang`.
+
+## 'static dan Error Missing Lifetime Specifier
+
+Lifetime `'static` berarti referensi berlaku selama program berjalan. Literal teks selalu bertipe `&'static str` karena teksnya tertanam di binary.
+
+```rust title="src/main.rs"
+fn moto() -> &'static str {
+    "Keamanan tanpa pengumpul sampah"
+}
+
+fn main() {
+    println!("{}", moto());
+}
+```
+
+Namun `'static` bukan alat untuk membungkam error. Jika compiler meminta lifetime pada fungsi yang mengembalikan referensi ke input, gunakan lifetime yang menghubungkan input dan output, bukan `'static`.
+
+Cara membaca error "missing lifetime specifier": lihat tanda `^` pada tipe kembalian, lalu periksa parameter mana yang mungkin menjadi sumber referensi. Jika ada dua kandidat, tambahkan satu parameter lifetime yang sama pada keduanya dan pada nilai kembalian.
+
+<Callout type="info" title="Urutan berpikir">
+Tanyakan dulu: siapa pemilik data sebenarnya? Jika fungsi menciptakan data baru, kembalikan nilai owned. Jika fungsi hanya memilih di antara input, barulah lifetime diperlukan.
+</Callout>
+
+## Ringkasan
+
+- Lifetime adalah bukti bahwa referensi hidup cukup lama, bukan perpanjangan umur data.
+- Anotasi `'a` menyatakan hubungan "minimal selama" antar referensi.
+- Fungsi yang mengembalikan referensi dari beberapa input memerlukan lifetime eksplisit.
+- Struct yang menyimpan referensi wajib memiliki parameter lifetime.
+- Tiga aturan elision menghilangkan kebutuhan anotasi pada kasus sederhana.
+
+## Latihan
+
+1. Tulis fungsi `terpendek<'a>(x: &'a str, y: &'a str) -> &'a str` dan panggil dengan dua `String` yang berbeda cakupannya.
+2. Buat struct `Catatan<'a>` berisi `judul: &'a str` dan `isi: &'a str`, lalu cetak keduanya dari fungsi `main`.
+3. Jelaskan mengapa fungsi dengan satu parameter `&str` dan satu nilai kembalian `&str` tidak memerlukan anotasi lifetime, lalu buktikan dengan menulis kodenya.

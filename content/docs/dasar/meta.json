@@ -1,0 +1,11 @@
+{
+  "title": "Dasar-Dasar Rust",
+  "icon": "BookOpen",
+  "pages": [
+    "index",
+    "nilai-dan-variabel",
+    "kontrol-alur",
+    "fungsi",
+    "tuple-dan-array"
+  ]
+}

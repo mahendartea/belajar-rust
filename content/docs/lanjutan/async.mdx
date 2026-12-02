@@ -1,0 +1,189 @@
+---
+title: "Async & Await"
+description: "Menulis kode I/O nonblokir dengan async fn, Future, tokio, dan task ringan"
+icon: "Repeat"
+---
+
+Program modern menghabiskan banyak waktu menunggu: menunggu jaringan, disk, atau database. Model thread sederhana membuat satu thread menunggu satu operasi, sehingga ratusan koneksi berarti ratusan thread. Async (asinkron) menawarkan cara lain: satu thread dapat menangani banyak operasi yang sedang menunggu, karena `async` bukan sihir melainkan mesin status yang dijalankan executor.
+
+## Masalah I/O dan Keterbatasan Thread
+
+Thread dari sistem operasi cukup mahal. Setiap thread membutuhkan stack sendiri, dan berpindah antar thread memiliki biaya. Untuk server dengan puluhan ribu koneksi, model satu thread per koneksi menjadi tidak praktis. Async memisahkan tugas dari thread: task yang menunggu data tidak menahan thread, sehingga thread dapat menjalankan task lain sampai data siap.
+
+## async fn Menghasilkan Future
+
+Fungsi `async` tidak langsung menjalankan isinya. Ia mengembalikan sebuah Future (nilai yang akan tersedia nanti), dan isi fungsi baru berjalan ketika Future tersebut di-poll. Karena itu, Future di Rust bersifat lazy (malas): menulis `let future = sapa("Rust");` tidak menjalankan `sapa` sampai ada executor yang mem-poll Future tersebut. Di dalam fungsi `async`, `.await` menunggu Future lain dan memberi tahu executor bahwa task ini belum bisa lanjut.
+
+<Callout type="info" title="Future tidak berjalan sendiri">
+Membuat Future tanpa menjalankannya adalah kesalahan umum pemula. Di Rust, Future harus di-poll oleh executor, biasanya melalui `.await` atau `tokio::spawn`.
+</Callout>
+
+## Executor dan Runtime
+
+Executor (pelaksana) adalah komponen yang mem-poll Future sampai selesai. Runtime menggabungkan executor dengan driver I/O dan timer. Rust tidak menyertakan runtime di standard library, sehingga Anda memilih sendiri, dan tokio adalah pilihan paling umum.
+
+Menambahkan tokio dilakukan di `Cargo.toml`:
+
+```toml title="Cargo.toml"
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+```
+
+Atribut `#[tokio::main]` mengubah fungsi `main` menjadi pembungkus yang membuat runtime dan menjalankan Future Anda di dalamnya. Pola ini dipakai pada contoh-contoh berikut.
+
+## Menjalankan Tugas dengan tokio::spawn
+
+`tokio::spawn` menjalankan Future sebagai task independen. Task ini bersifat ringan, bukan thread sistem operasi, dan dapat dijalankan oleh executor yang sama. Future yang di-spawn harus `Send` dan `'static`, karena executor dapat memindahkannya antar thread.
+
+```rust title="src/main.rs"
+use std::time::Duration;
+
+#[tokio::main]
+async fn main() {
+    let tugas = tokio::spawn(async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        "selesai"
+    });
+
+    println!("Tugas lain berjalan");
+
+    let hasil = tugas.await.unwrap();
+    println!("{}", hasil);
+}
+```
+
+## join! dan select!
+
+`tokio::join!` menunggu beberapa Future sekaligus dan mengumpulkan semua hasilnya. Ini berguna ketika semua pekerjaan memang harus selesai.
+
+```rust title="src/main.rs"
+use std::time::Duration;
+
+async fn ambil(nama: &str, ms: u64) -> String {
+    tokio::time::sleep(Duration::from_millis(ms)).await;
+    format!("{} selesai", nama)
+}
+
+#[tokio::main]
+async fn main() {
+    let (a, b) = tokio::join!(
+        ambil("permintaan A", 120),
+        ambil("permintaan B", 80),
+    );
+
+    println!("{}", a);
+    println!("{}", b);
+}
+```
+
+Kedua Future berjalan bersamaan, sehingga total waktu mendekati 120 milidetik, bukan 200 milidetik.
+
+`tokio::select!` menunggu Future pertama yang selesai, lalu membatalkan sisanya. Pola ini cocok untuk timeout, sinyal berhenti, atau perlombaan antar sumber data.
+
+```rust title="src/main.rs"
+use std::time::Duration;
+
+#[tokio::main]
+async fn main() {
+    tokio::select! {
+        _ = tokio::time::sleep(Duration::from_secs(5)) => {
+            println!("Batas waktu tercapai");
+        }
+        hasil = tokio::time::sleep(Duration::from_millis(100)) => {
+            println!("Selesai lebih cepat: {:?}", hasil);
+        }
+    }
+}
+```
+
+## Channel Async
+
+Channel pada tokio mirip `mpsc` di standard library, tetapi `send` dan `recv` bersifat async sehingga tidak memblokir thread.
+
+```rust title="src/main.rs"
+use tokio::sync::mpsc;
+
+#[tokio::main]
+async fn main() {
+    let (pengirim, mut penerima) = mpsc::channel::<i32>(8);
+
+    tokio::spawn(async move {
+        for i in 1..=3 {
+            pengirim.send(i).await.unwrap();
+        }
+    });
+
+    while let Some(nilai) = penerima.recv().await {
+        println!("Menerima {}", nilai);
+    }
+}
+```
+
+Kapasitas channel menentukan berapa banyak pesan yang dapat ditampung sebelum pengirim menunggu. Pilih kapasitas yang memberi tekanan balik (backpressure) wajar bagi sistem Anda.
+
+## Jangan Memblokir Executor
+
+Executor menjalankan banyak task pada sedikit thread. Jika satu task memblokir thread, task lain ikut tertahan. Operasi seperti `std::thread::sleep`, pembacaan file besar, atau komputasi berat harus dipindahkan ke `spawn_blocking`.
+
+```rust title="src/main.rs"
+#[tokio::main]
+async fn main() {
+    let hasil = tokio::task::spawn_blocking(|| {
+        // Pekerjaan CPU atau I/O blocking di sini.
+        (1..=1_000_000u64).sum::<u64>()
+    })
+    .await
+    .unwrap();
+
+    println!("Total: {}", hasil);
+}
+```
+
+`spawn_blocking` memakai thread pool khusus untuk pekerjaan blocking, sehingga executor tetap responsif.
+
+## Async atau Thread?
+
+Gunakan async ketika beban didominasi menunggu I/O dan Anda membutuhkan banyak tugas bersamaan. Gunakan thread biasa ketika pekerjaan bersifat CPU-bound (terikat CPU) atau ketika kesederhanaan lebih penting daripada skalabilitas. Async menambah kompleksitas: lifetime pada Future, persyaratan `Send`, dan ekosistem runtime, sehingga untuk program kecil thread sering kali lebih mudah.
+
+## Contoh: Dua Tugas I/O Paralel
+
+Contoh berikut mensimulasikan pengambilan dua URL dengan `tokio::time::sleep`. Tidak ada permintaan jaringan sungguhan, tetapi strukturnya sama dengan kode nyata.
+
+```rust title="src/main.rs"
+use std::time::{Duration, Instant};
+
+async fn ambil_url(nama: &str, durasi_ms: u64) -> String {
+    tokio::time::sleep(Duration::from_millis(durasi_ms)).await;
+    format!("{} diambil dalam {} ms", nama, durasi_ms)
+}
+
+#[tokio::main]
+async fn main() {
+    let mulai = Instant::now();
+
+    let (satu, dua) = tokio::join!(
+        ambil_url("https://example.com/a", 300),
+        ambil_url("https://example.com/b", 200),
+    );
+
+    println!("{}", satu);
+    println!("{}", dua);
+    println!("Total waktu: {:?}", mulai.elapsed());
+}
+```
+
+Jika dijalankan, total waktu mendekati 300 milidetik. Dengan pemanggilan `.await` berurutan, totalnya sekitar 500 milidetik.
+
+## Ringkasan
+
+- `async fn` mengembalikan Future yang bersifat lazy dan harus di-poll executor.
+- `.await` menyerahkan kendali sementara agar thread dapat menjalankan task lain.
+- tokio menyediakan runtime, `#[tokio::main]`, dan `tokio::spawn` untuk task ringan.
+- `tokio::join!` menunggu semua Future, sedangkan `tokio::select!` memilih yang pertama selesai.
+- Jangan memblokir executor; pindahkan pekerjaan blocking ke `spawn_blocking`.
+
+## Latihan
+
+1. Ubah contoh dua URL agar salah satu tugas memiliki timeout 250 milidetik menggunakan `tokio::select!`.
+2. Buat channel async dengan dua producer dan satu consumer; pastikan consumer berhenti setelah semua pengirim selesai.
+3. Tulis fungsi async yang menjalankan tiga perhitungan CPU melalui `spawn_blocking`, lalu gabungkan hasilnya dengan `join!`.

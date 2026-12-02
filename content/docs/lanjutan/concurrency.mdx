@@ -1,0 +1,187 @@
+---
+title: "Konkurensi dengan Thread"
+description: "Menjalankan kode paralel dengan thread, channel, Mutex, dan scoped thread di Rust"
+icon: "Cpu"
+---
+
+Rust dikenal karena konkurensi yang aman. Sebagian besar kesalahan yang dulu baru terlihat saat program berjalan, seperti data race (balapan data), sudah ditolak compiler. Halaman ini memperkenalkan cara membuat thread, berbagi data, dan mengirim pesan di antara mereka.
+
+Anda tidak perlu menghafal seluruh API. Fokuslah pada dua pertanyaan: siapa memiliki data, dan siapa yang boleh mengubahnya pada satu waktu.
+
+## Membuat Thread dengan spawn
+
+`std::thread::spawn` menerima closure dan menjalankannya di thread baru. Closure itu harus `'static`, artinya tidak boleh meminjam data lokal yang mungkin hilang sebelum thread selesai. Gunakan `move` untuk memindahkan kepemilikan ke dalam closure.
+
+```rust title="src/main.rs"
+use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let pesan = String::from("halo dari thread lain");
+
+    let handle = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(50));
+        println!("{}", pesan);
+    });
+
+    println!("pesan di thread utama");
+
+    handle.join().unwrap();
+}
+```
+
+`spawn` mengembalikan `JoinHandle<T>`. Memanggil `join` akan menunggu thread selesai dan mengembalikan `Result` berisi nilai kembalian closure. Tanpa `join`, program utama bisa berakhir sebelum thread selesai, sehingga pekerjaannya terhenti.
+
+Tanpa `move`, closure hanya meminjam `pesan`. Compiler akan menolak karena masa hidup pinjaman tidak dapat dijamin melebihi thread.
+
+## Mengapa Data Race Dicegah Saat Kompilasi
+
+Data race terjadi ketika dua thread mengakses data yang sama, setidaknya satu di antaranya menulis, tanpa sinkronisasi. Rust mencegahnya melalui aturan kepemilikan dan dua marker trait: `Send` dan `Sync`.
+
+Anda akan melihat error seperti ini ketika mencoba berbagi `Rc<T>` antar thread:
+
+```text
+error[E0277]: `Rc<i32>` cannot be sent between threads safely
+```
+
+Pesan tersebut bukan gangguan, melainkan perlindungan. Compiler memaksa Anda memilih tipe yang memang dirancang untuk konkurensi.
+
+## Kanal mpsc
+
+Channel (saluran) adalah cara mengirim data dari satu thread ke thread lain. `mpsc` singkat dari multiple producer, single consumer: banyak pengirim, satu penerima. `send` mengembalikan `Result` karena pengiriman gagal bila penerima sudah dibuang, `recv` memblokir sampai ada pesan, dan `try_recv` tidak memblokir sehingga cocok untuk loop yang harus tetap responsif.
+
+Untuk mengirim dari banyak thread, clone pengirimnya. Setiap clone adalah producer independen, dan loop `for` pada penerima berhenti setelah semua pengirim di-drop.
+
+```rust title="src/main.rs"
+use std::sync::mpsc;
+use std::thread;
+
+fn main() {
+    let (pengirim, penerima) = mpsc::channel::<String>();
+
+    for id in 0..3 {
+        let pengirim = pengirim.clone();
+        thread::spawn(move || {
+            pengirim.send(format!("pesan dari worker {}", id)).unwrap();
+        });
+    }
+
+    drop(pengirim);
+
+    for pesan in penerima {
+        println!("{}", pesan);
+    }
+}
+```
+
+`drop(pengirim)` penting: tanpa itu, pengirim asli masih hidup dan loop penerima tidak akan pernah berakhir.
+
+## State Bersama dengan `Arc<Mutex<T>>`
+
+Ketika beberapa thread perlu membaca dan menulis data yang sama, gunakan `Arc<Mutex<T>>`. `Arc` membagi kepemilikan, `Mutex` memastikan hanya satu thread yang memegang akses pada satu waktu.
+
+```rust title="src/main.rs"
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let data = Arc::new(Mutex::new(Vec::new()));
+    let mut handles = Vec::new();
+
+    for id in 0..4 {
+        let data = Arc::clone(&data);
+        handles.push(thread::spawn(move || {
+            let mut isi = data.lock().unwrap();
+            isi.push(id);
+        }));
+    }
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+
+    println!("{:?}", *data.lock().unwrap());
+}
+```
+
+`lock` mengembalikan `MutexGuard`, yaitu smart pointer yang melepas lock saat di-drop. Jaga guard tetap singkat agar thread lain tidak menunggu terlalu lama.
+
+Jika sebuah thread panic saat memegang lock, mutex menjadi poisoned (teracuni). Pemanggilan `lock` berikutnya mengembalikan `Err`. Anda dapat memilih untuk menangani kondisi itu atau memakai `unwrap` bila panic memang dianggap fatal.
+
+## Scoped Threads
+
+`thread::scope` memungkinkan thread meminjam data lokal tanpa `move`, karena scope menjamin semua thread selesai sebelum blok berakhir.
+
+```rust title="src/main.rs"
+use std::thread;
+
+fn main() {
+    let data = vec![1, 2, 3, 4, 5];
+
+    let total = thread::scope(|scope| {
+        let kiri = scope.spawn(|| data[..2].iter().sum::<i32>());
+        let kanan = scope.spawn(|| data[2..].iter().sum::<i32>());
+
+        kiri.join().unwrap() + kanan.join().unwrap()
+    });
+
+    println!("Total: {}", total);
+}
+```
+
+Scoped thread menghilangkan kebutuhan `Arc` ketika datanya hanya perlu dipinjam selama perhitungan. Ini sering membuat kode lebih sederhana dan lebih cepat.
+
+## Send dan Sync
+
+`Send` menandakan bahwa kepemilikan nilai dapat dipindahkan ke thread lain. `Sync` menandakan bahwa referensi ke nilai dapat dibagi ke beberapa thread sekaligus.
+
+Keduanya adalah marker trait: tidak memiliki method, hanya penanda yang diperiksa compiler. Tipe seperti `Rc<T>` tidak `Send` dan tidak `Sync`, sedangkan `Arc<T>` `Send` dan `Sync` bila `T` memenuhi syarat.
+
+Sebagian besar tipe buatan Anda otomatis mendapat trait ini bila seluruh field-nya memenuhi syarat. Anda hanya perlu memikirkannya ketika menyimpan pointer mentah atau tipe khusus.
+
+## Contoh: Worker Pool Sederhana
+
+Gabungan channel dan thread cukup untuk membuat worker pool (kumpulan pekerja). Tugas dikirim melalui channel, lalu setiap worker mengambil dan memprosesnya.
+
+```rust title="src/main.rs"
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let (tx, rx) = mpsc::channel::<u32>();
+    let rx = Arc::new(Mutex::new(rx));
+    let mut handles = Vec::new();
+
+    for id in 0..3 {
+        let rx = Arc::clone(&rx);
+        handles.push(thread::spawn(move || loop {
+            let tugas = { rx.lock().unwrap().recv() };
+            match tugas {
+                Ok(n) => println!("Worker {} memproses {}", id, n),
+                Err(_) => break,
+            }
+        }));
+    }
+
+    for n in 1..=9 { tx.send(n).unwrap(); }
+    drop(tx);
+
+    for h in handles { h.join().unwrap(); }
+}
+```
+
+Kunci pentingnya adalah melepas guard sebelum `recv` yang memblokir. Pada kode di atas, guard dibatasi oleh blok kecil, sehingga worker lain dapat mengakses receiver secara bergantian.
+
+## Ringkasan
+
+- `thread::spawn` menjalankan closure di thread baru, dan `join` menunggu hasilnya.
+- Compiler menolak data race melalui aturan kepemilikan serta trait `Send` dan `Sync`.
+- `mpsc::channel` mengirim pesan antar thread dengan banyak producer dan satu consumer.
+- `Arc<Mutex<T>>` melindungi state bersama, dengan `lock` yang melepas akses saat guard di-drop.
+- `thread::scope` memungkinkan pinjaman data lokal tanpa `Arc`.
+
+## Latihan
+
+1. Buat empat thread yang masing-masing menghitung jumlah angka pada seperempat bagian slice, lalu jumlahkan hasilnya di thread utama.
+2. Kembangkan contoh worker pool agar setiap worker mengembalikan total tugas yang diproses melalui `join`.
+3. Gunakan `try_recv` dalam loop dengan jeda singkat untuk membuat worker yang tetap responsif terhadap pesan berhenti.

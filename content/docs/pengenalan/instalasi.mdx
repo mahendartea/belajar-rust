@@ -1,0 +1,146 @@
+---
+title: "Instalasi & Persiapan"
+description: "Memasang rustup, memverifikasi toolchain, dan menyiapkan editor untuk belajar Rust"
+icon: "Download"
+---
+
+Sebelum menulis program, Anda perlu memasang compiler dan perkakas pendukung. Di ekosistem Rust, hampir semua itu ditangani oleh satu alat bernama `rustup`. Halaman ini memandu proses instalasi dari awal hingga siap dipakai.
+
+## rustup: Satu Alat untuk Semua Toolchain
+
+`rustup` adalah penginstal (installer) sekaligus pengelola toolchain Rust. Toolchain adalah kumpulan compiler `rustc`, Cargo, dokumentasi standar, dan komponen lain yang versinya saling cocok.
+
+Dengan `rustup` Anda dapat memasang beberapa versi Rust berdampingan, mengganti versi default, dan menambah komponen seperti linter atau formatter. Semua disimpan di direktori pengguna, sehingga biasanya tidak memerlukan akses administrator.
+
+<Callout type="info" title="Jangan unduh compiler secara terpisah">
+Unduhan resmi di situs Rust sebenarnya juga menjalankan `rustup` di balik layar. Menggunakan `rustup` secara langsung membuat pembaruan dan pergantian versi jauh lebih mudah.
+</Callout>
+
+## Instalasi di macOS, Linux, dan Windows
+
+Di macOS dan Linux, instalasi dilakukan lewat terminal dengan satu perintah. Perintah ini mengunduh skrip resmi dan menjalankannya.
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+Opsi `--proto '=https'` dan `--tlsv1.2` memastikan unduhan memakai HTTPS dengan TLS versi 1.2 atau lebih baru. Opsi `-sSf` membuat `curl` diam saat berhasil, tetap menampilkan error, dan gagal bila server mengembalikan kode HTTP error.
+
+Setelah skrip berjalan, pilih opsi instalasi standar. Skrip akan memasang toolchain stabil beserta Cargo. Jika terminal Anda belum mengenali `cargo`, muat ulang konfigurasi shell:
+
+```bash
+source "$HOME/.cargo/env"
+```
+
+Pada Windows, unduh dan jalankan `rustup-init.exe` dari situs resmi Rust. Penginstal akan memandu Anda lewat terminal. Secara default Rust di Windows memakai target MSVC, sehingga diperlukan **Visual Studio Build Tools** dengan komponen **Desktop development with C++** dan Windows SDK.
+
+<Callout type="warn" title="Windows: pasang build tools lebih dulu">
+Tanpa Visual Studio Build Tools, kompilasi akan gagal saat mencari linker. Jika Anda tidak ingin memasangnya, tersedia toolchain GNU, tetapi kombinasi MSVC adalah jalur yang paling umum dan paling didukung.
+</Callout>
+
+## Verifikasi Instalasi
+
+Buka terminal baru, lalu periksa tiga hal: versi compiler, versi Cargo, dan toolchain yang aktif.
+
+```bash
+rustc --version
+cargo --version
+rustup show
+```
+
+```text
+rustc 1.85.0 (4d91de4e4 2025-02-17)
+cargo 1.85.0 (d73d2caf9 2024-12-31)
+Default host: x86_64-unknown-linux-gnu
+rustup home:  /home/pengguna/.rustup
+
+installed toolchains
+--------------------
+stable-x86_64-unknown-linux-gnu (default)
+```
+
+Nomor versi dapat berbeda tergantung kapan Anda memasang. Yang penting ketiga perintah dikenali dan `rustup show` menampilkan setidaknya satu toolchain dengan penanda `default`.
+
+Untuk memastikan compiler benar-benar bekerja, buat berkas `main.rs` berisi program kecil berikut, lalu kompilasi dengan `rustc main.rs` dan jalankan hasilnya.
+
+```rust title="main.rs"
+fn main() {
+    println!("Instalasi Rust berhasil!");
+}
+```
+
+Program kedua memeriksa mode kompilasi dan arsitektur target. Simpan sebagai `cek_toolchain.rs`, kompilasi, lalu jalankan.
+
+```rust title="cek_toolchain.rs"
+fn main() {
+    if cfg!(debug_assertions) {
+        println!("Dikompilasi dalam mode debug");
+    } else {
+        println!("Dikompilasi dalam mode release");
+    }
+
+    println!("Arsitektur: {}", std::env::consts::ARCH);
+    println!("Sistem operasi: {}", std::env::consts::OS);
+}
+```
+
+`cfg!` adalah makro yang dievaluasi saat kompilasi, sedangkan `std::env::consts` menyediakan informasi platform tanpa perlu pustaka tambahan.
+
+## Mengelola Toolchain dan Komponen
+
+Rust memiliki tiga saluran rilis (release channel) utama. `stable` adalah versi yang direkomendasikan untuk belajar dan produksi, `beta` adalah calon rilis berikutnya, dan `nightly` berisi fitur eksperimental yang belum stabil.
+
+```bash
+rustup toolchain install nightly
+rustup default stable
+rustup override set nightly
+```
+
+Perintah `rustup override set nightly` hanya mengubah toolchain untuk direktori proyek saat ini. Ini berguna ketika satu proyek membutuhkan fitur nightly tanpa mengganggu proyek lain. Untuk membatalkannya, jalankan `rustup override unset`.
+
+Komponen resmi dapat ditambahkan sesuai kebutuhan:
+
+- **rust-analyzer** — language server untuk editor.
+- **clippy** — linter dengan saran perbaikan.
+- **rustfmt** — pemformat kode.
+- **rust-docs** — dokumentasi standar untuk dibaca offline.
+
+```bash
+rustup component add rust-analyzer clippy rustfmt
+rustup component list --installed
+```
+
+## Editor dan Rust Playground
+
+Editor yang paling banyak dipakai untuk Rust adalah Visual Studio Code dengan ekstensi **rust-analyzer**. Ekstensi ini memberikan completion, lompat ke definisi, diagnosa langsung, dan tombol untuk menjalankan pengujian.
+
+Aktifkan format saat menyimpan agar kode selalu mengikuti gaya `rustfmt`. Jika Anda memakai Neovim, Zed, atau JetBrains, cari dukungan language server Rust dan arahkan ke `rust-analyzer` yang sudah terpasang.
+
+Bila belum ingin memasang apa pun, **Rust Playground** di `play.rust-lang.org` dapat menjalankan kode Rust langsung di peramban. Playground juga menyediakan pilihan channel, mode release, dan tampilan assembly, sehingga cocok untuk eksperimen cepat.
+
+## Dokumentasi, Pembaruan, dan Uninstalasi
+
+Dokumentasi standar tersedia offline dan dapat dibuka kapan saja tanpa koneksi internet.
+
+```bash
+rustup doc
+rustup doc --std
+```
+
+Perintah pertama membuka halaman utama dokumentasi, sedangkan `--std` langsung menuju dokumentasi pustaka standar. Biasakan mencari tipe atau trait di sana sebelum bertanya di forum.
+
+Perbarui seluruh toolchain secara berkala dengan `rustup update`. Perintah ini memasang versi stabil terbaru dan memperbarui komponen yang sudah ada. Jika suatu saat Anda perlu menghapus Rust, jalankan `rustup self uninstall`; perintah tersebut membersihkan toolchain dan direktori `~/.cargo` milik Rust.
+
+## Ringkasan
+
+- `rustup` memasang dan mengelola toolchain Rust, termasuk compiler dan Cargo.
+- Di macOS/Linux gunakan skrip `curl`; di Windows gunakan `rustup-init.exe` dan Build Tools MSVC.
+- Verifikasi dengan `rustc --version`, `cargo --version`, dan `rustup show`.
+- Saluran `stable`, `beta`, dan `nightly` dapat dipasang berdampingan; `rustup override` mengatur versi per proyek.
+- `rustup component add` menambah rust-analyzer, clippy, dan rustfmt; `rustup update` memperbarui semuanya.
+
+## Latihan
+
+1. Pasang Rust, lalu jalankan ketiga perintah verifikasi dan catat versi yang terpasang.
+2. Tambahkan komponen `clippy` dan `rustfmt`, kemudian periksa hasilnya dengan `rustup component list --installed`.
+3. Buat direktori kosong, atur toolchain `nightly` khusus untuk direktori itu, lalu kembalikan ke `stable` setelah selesai.

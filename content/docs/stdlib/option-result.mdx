@@ -1,0 +1,176 @@
+---
+title: Option & Result
+description: Mengelola nilai yang mungkin tidak ada dan operasi yang mungkin gagal tanpa null
+icon: Package
+---
+
+Rust tidak memiliki `null`. Ketiadaan nilai dinyatakan dengan `Option<T>`, sedangkan kegagalan operasi dinyatakan dengan `Result<T, E>`. Keduanya enum biasa, sehingga compiler memaksa Anda menangani setiap kemungkinan sebelum nilainya dipakai.
+
+## Tidak Ada Null dan `Option<T>`
+
+Bahasa lain mengizinkan referensi berisi `null`, dan membacanya menyebabkan kesalahan saat program berjalan. Rust menghapus kelas bug ini dengan mewajibkan nilai yang mungkin tidak ada dibungkus `Option`. Anda tidak dapat memakai isinya tanpa memeriksa terlebih dahulu, dan pemeriksaan itu dilakukan oleh compiler.
+
+```rust title="src/main.rs"
+fn main() {
+    let nama: Option<&str> = Some("Budi");
+    let kosong: Option<&str> = None;
+
+    println!("nama: {:?}", nama);
+    println!("kosong: {:?}", kosong);
+}
+```
+
+```text
+nama: Some("Budi")
+kosong: None
+```
+
+`Option<T>` memiliki dua varian: `Some(T)` jika nilai ada dan `None` jika tidak ada. Nilai ini muncul dari operasi yang secara alami bisa tidak menemukan sesuatu, seperti `get` pada `Vec`, `find` pada slice, dan pencarian data. Sebaliknya, `parse` mengembalikan `Result` karena kegagalannya membawa informasi penyebab.
+
+```rust title="src/main.rs"
+fn main() {
+    let nilai = vec![10, 20, 30];
+
+    println!("{:?} {:?}", nilai.get(1), nilai.get(9));
+    println!("{:?}", "halo dunia".find("dunia"));
+}
+```
+
+Perhatikan bahwa `get` mengembalikan `Option<&i32>`, bukan `i32`, sehingga nilainya belum dapat dijumlahkan sebelum dibuka.
+
+## Menangani Option dengan match dan if let
+
+`match` menangani kedua varian secara eksplisit dan memastikan tidak ada cabang yang terlewat. `if let` lebih ringkas ketika Anda hanya peduli pada `Some` dan cukup mengabaikan `None`.
+
+```rust title="src/main.rs"
+fn main() {
+    let stok: Option<u32> = Some(12);
+
+    match stok {
+        Some(jumlah) => println!("stok tersedia: {}", jumlah),
+        None => println!("stok tidak diketahui"),
+    }
+
+    if let Some(jumlah) = stok {
+        println!("akan mengirim {} unit", jumlah);
+    }
+}
+```
+
+## Combinator: map, and_then, filter, unwrap_or
+
+Combinator mengolah nilai di dalam `Option` tanpa membukanya manual.
+
+- `map` mengubah isi `Some` dan membiarkan `None` apa adanya.
+- `and_then` dipakai ketika fungsi pengubah juga mengembalikan `Option`.
+- `filter` mempertahankan nilai hanya jika memenuhi predikat.
+- `unwrap_or` memberi nilai cadangan; `unwrap_or_else` memanggil closure untuk menghasilkan cadangan.
+
+```rust title="src/main.rs"
+fn main() {
+    let angka = "  42 ".trim().parse::<i32>().ok();
+    let dua_kali = angka.map(|n| n * 2);
+    println!("{:?}", dua_kali);
+
+    let usia: Option<u8> = Some(17);
+    println!("{:?}", usia.filter(|u| *u >= 18));
+
+    let aman = dua_kali.unwrap_or(0);
+    let pesan = usia
+        .map(|u| format!("usia {} tahun", u))
+        .unwrap_or_else(|| String::from("usia tidak diketahui"));
+    println!("{} {}", aman, pesan);
+}
+```
+
+```text
+Some(84)
+None
+84 usia 17 tahun
+```
+
+## Operator ? pada Option
+
+Operator `?` mempersingkat penanganan `None`. Jika nilainya `None`, fungsi langsung mengembalikan `None`; jika ada, nilainya dibuka dan eksekusi berlanjut. Syaratnya, fungsi tempat `?` dipakai harus mengembalikan `Option`.
+
+```rust title="src/main.rs"
+fn huruf_pertama(kata: &str) -> Option<char> {
+    let pertama = kata.chars().next()?;
+    Some(pertama.to_ascii_uppercase())
+}
+
+fn main() {
+    println!("{:?}", huruf_pertama("rust"));
+    println!("{:?}", huruf_pertama(""));
+}
+```
+
+## `Result<T, E>`: Operasi yang Bisa Gagal
+
+`Result<T, E>` memiliki varian `Ok(T)` dan `Err(E)`. Berbeda dengan `Option`, `Err` membawa nilai yang menjelaskan penyebab kegagalan, sehingga cocok untuk parsing, operasi berkas, dan komunikasi jaringan.
+
+```rust title="src/main.rs"
+fn parse_usia(teks: &str) -> Result<u8, String> {
+    let usia = teks.trim().parse::<u8>().map_err(|_| format!("usia tidak valid: {}", teks))?;
+    if usia > 150 {
+        return Err(String::from("usia tidak masuk akal"));
+    }
+    Ok(usia)
+}
+
+fn main() {
+    match parse_usia(" 27 ") {
+        Ok(usia) => println!("usia: {}", usia),
+        Err(pesan) => println!("gagal: {}", pesan),
+    }
+    println!("{:?}", parse_usia("abc"));
+}
+```
+
+```text
+usia: 27
+Err("usia tidak valid: abc")
+```
+
+`map_err` menyelaraskan tipe error dengan tipe kembalian fungsi, lalu `?` meneruskannya tanpa `return` manual. Metode `ok()` mengubah `Result` menjadi `Option` dengan membuang detail error, sedangkan `unwrap_or_default()` mengambil nilai `Ok` atau nilai default tipe tersebut saat terjadi error.
+
+## unwrap dan Risikonya di Produksi
+
+`unwrap()` dan `expect()` memaksa pengambilan nilai dan akan panik jika isinya `None` atau `Err`. Keduanya berguna saat prototipe atau pengujian, tetapi di produksi satu masukan aneh dapat menjatuhkan seluruh proses. Gunakan `match`, `unwrap_or`, atau `?` agar kegagalan ditangani sebagai nilai.
+
+<Callout type="warn" title="Batasi unwrap di kode produksi">
+Gunakan `unwrap()` hanya ketika kegagalan benar-benar tidak mungkin. Untuk data dari luar program, tangani `None` dan `Err` secara eksplisit.
+</Callout>
+
+Fungsi `cari_ktp` berikut menggabungkan `find` dan `map` tanpa satu pun `unwrap`.
+
+```rust title="src/main.rs"
+fn cari_ktp<'a>(data: &'a [(&'a str, &'a str)], nama: &str) -> Option<&'a str> {
+    data.iter().find(|(n, _)| *n == nama).map(|(_, ktp)| *ktp)
+}
+
+fn main() {
+    let penduduk = [("Budi", "3171001"), ("Sari", "3171002")];
+    println!("{:?}", cari_ktp(&penduduk, "Sari"));
+    println!("{:?}", cari_ktp(&penduduk, "Dewi"));
+}
+```
+
+```text
+Some("3171002")
+None
+```
+
+## Ringkasan
+
+- Rust tidak memakai `null`; ketiadaan nilai dinyatakan dengan `Option<T>`.
+- `Option` ditangani dengan `match`, `if let`, combinator, atau operator `?`.
+- `Result<T, E>` membawa detail kegagalan untuk operasi yang bisa gagal.
+- `unwrap` memicu panik; hindari pada data dari luar program.
+- `map`, `and_then`, `filter`, dan `unwrap_or` menjaga kode tetap ringkas.
+
+## Latihan
+
+1. Tulis fungsi yang menerima `&[i32]` dan mengembalikan `Option<i32>` berisi nilai terbesar, lalu cetak dengan `unwrap_or(-1)`.
+2. Buat `parse_suhu` yang mengubah teks menjadi `f64` dan mengembalikan `Result<f64, String>`, termasuk penolakan nilai di bawah nol mutlak.
+3. Gunakan `and_then` untuk mencari kota berdasarkan kode pos dari dua `HashMap`, lalu tampilkan hasilnya tanpa `unwrap`.

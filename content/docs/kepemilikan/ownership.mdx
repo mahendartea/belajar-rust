@@ -1,0 +1,176 @@
+---
+title: "Kepemilikan (Ownership)"
+description: "Memahami cara Rust mengatur memori lewat kepemilikan, pemindahan nilai, dan penghapusan otomatis"
+icon: "KeyRound"
+---
+
+Kepemilikan (ownership) adalah aturan yang membuat Rust aman tanpa pengumpul sampah (garbage collector). Setiap nilai memiliki tepat satu pemilik, dan ketika pemilik itu pergi, nilai ikut dibersihkan. Halaman ini menjelaskan aturan tersebut dan bagaimana aturan itu terlihat di kode sehari-hari.
+
+## Masalah Memori dan Tiga Pendekatan
+
+Program harus tahu kapan memori boleh dipakai dan kapan boleh dilepas. Ada tiga pendekatan besar yang biasa dipakai:
+
+- **Pengumpul sampah (garbage collector)**: runtime menelusuri objek yang masih dipakai lalu membersihkannya. Mudah bagi pemrogram, tetapi ada biaya dan jeda saat program berjalan.
+- **Manajemen manual**: pemrogram memanggil alokasi dan pembebasan sendiri, seperti `malloc` dan `free` di C. Cepat, tetapi rawan kebocoran (leak) dan pembebasan ganda (double free).
+- **Kepemilikan**: compiler memeriksa aturan kepemilikan saat kompilasi, lalu menyisipkan pembebasan otomatis. Tidak ada runtime tambahan dan tidak ada kesalahan pembebasan yang lolos.
+
+Rust memilih pendekatan ketiga. Anda tidak menulis pemanggilan `free`, tetapi Anda juga tidak bisa memakai nilai yang sudah tidak valid.
+
+## Stack, Heap, dan String
+
+Memori program dibagi menjadi dua wilayah utama. Stack menyimpan data berukuran tetap dan sangat cepat diakses. Heap menyimpan data yang ukurannya bisa berubah; di sana program meminta ruang, dan alamat ruang itu disimpan di stack.
+
+```rust title="src/main.rs"
+fn main() {
+    let angka = 42;                  // seluruh nilainya ada di stack
+    let teks = String::from("halo"); // data teks ada di heap
+    println!("{angka} {teks}");
+}
+```
+
+Variabel `teks` bertipe `String` menyimpan tiga hal di stack: pointer ke data di heap, panjang (length), dan kapasitas (capacity). Isi teksnya sendiri berada di heap. Karena itu, menyalin variabel `String` tidak menyalin isi heap secara otomatis.
+
+Perbedaan `String` dan `&str` penting sejak awal: `String` memiliki datanya dan bisa tumbuh, sedangkan `&str` hanya meminjam potongan teks milik pihak lain. Anda akan bertemu keduanya sepanjang materi ini.
+
+## Tiga Aturan Kepemilikan
+
+Seluruh sistem ini berdiri di atas tiga aturan:
+
+1. Setiap nilai di Rust memiliki satu pemilik (owner).
+2. Pada satu waktu, hanya ada satu pemilik.
+3. Ketika pemilik keluar dari cakupan (scope), nilainya di-drop.
+
+Aturan ketigalah yang membuat Rust bisa membebaskan memori tanpa pengumpul sampah. Compiler tahu persis titik tempat variabel berhenti berlaku, lalu menyisipkan pembersihan di titik itu.
+
+## Pemindahan, Penyalinan, dan Clone
+
+Ketika Anda menulis `let s2 = s1;` untuk `String`, yang terjadi bukan penyalinan data. Yang dipindahkan adalah kepemilikan.
+
+```rust title="src/main.rs"
+fn main() {
+    let s1 = String::from("halo");
+    let s2 = s1;
+    println!("{s2}");
+}
+```
+
+Setelah baris `let s2 = s1;`, `s1` dianggap tidak valid. Ini disebut pemindahan (move). Rust sengaja membatalkan `s1` agar tidak ada dua pemilik yang sama-sama mencoba membebaskan satu blok heap. Tanpa aturan ini, program bisa mengalami double free.
+
+```rust title="src/main.rs"
+fn main() {
+    let s1 = String::from("halo");
+    let s2 = s1;
+    println!("{s1}"); // tidak valid
+}
+```
+
+Bila Anda benar-benar butuh dua salinan isi heap, gunakan `clone()`. Operasi ini menyalin data, jadi biayanya sebanding dengan ukuran data tersebut.
+
+```rust title="src/main.rs"
+fn main() {
+    let s1 = String::from("halo");
+    let s2 = s1.clone();
+    println!("{s1} dan {s2}");
+}
+```
+
+Tidak semua tipe dipindahkan. Tipe yang implement trait `Copy` disalin begitu saja, dan variabel asalnya tetap valid. Contohnya `i32`, `bool`, `char`, serta tuple yang seluruh elemennya `Copy`.
+
+```rust title="src/main.rs"
+fn main() {
+    let a = 5;
+    let b = a;
+    println!("{a} {b}"); // keduanya valid
+
+    let t1 = (1, true, 'x');
+    let t2 = t1;
+    println!("{t1:?} {t2:?}");
+}
+```
+
+Tipe seperti `String`, `Vec<T>`, dan `Box<T>` tidak `Copy` karena mereka memiliki data di heap. Menyalinnya secara diam-diam akan membuat dua pemilik untuk satu alokasi.
+
+## Kepemilikan pada Fungsi dan Drop
+
+Memindahkan nilai ke parameter fungsi berarti menyerahkan kepemilikan. Mengembalikan nilai berarti menyerahkan kepemilikan kembali.
+
+```rust title="src/main.rs"
+fn ambil(teks: String) -> String {
+    teks
+}
+
+fn panjang(teks: &str) -> usize {
+    teks.len()
+}
+
+fn main() {
+    let a = String::from("data");
+    let b = ambil(a);
+    // println!("{a}"); // error: a sudah dipindahkan
+
+    let n = panjang(&b);
+    println!("{b} punya {n} byte");
+}
+```
+
+Fungsi `panjang` menerima `&str`, sehingga ia hanya meminjam dan tidak mengambil alih. Inilah bentuk yang paling sering Anda gunakan: parameter sebaiknya meminjam bila fungsi tidak perlu menyimpan atau menghapus nilai. Bila fungsi memang perlu memiliki data, kirim `a` tanpa `&`; bila tidak, pinjam seperti `panjang`. Alternatif lain adalah `clone()` sebelum pemanggilan, tetapi operasi itu menyalin seluruh isi heap.
+
+Saat pemilik keluar dari cakupan, Rust memanggil `drop`. Anda juga bisa mengimplementasikan trait `Drop` untuk menjalankan kode pembersihan sendiri. Variabel lokal di-drop dalam urutan terbalik dari deklarasi.
+
+```rust title="src/main.rs"
+struct Penanda(&'static str);
+
+impl Drop for Penanda {
+    fn drop(&mut self) {
+        println!("menghapus {}", self.0);
+    }
+}
+
+fn main() {
+    let _a = Penanda("pertama");
+    let _b = Penanda("kedua");
+    println!("akhir fungsi");
+}
+```
+
+```text
+akhir fungsi
+menghapus kedua
+menghapus pertama
+```
+
+## Membaca Error E0382
+
+Kesalahan "borrow of moved value" adalah salah satu pesan compiler yang paling sering muncul bagi pemula. Kodenya E0382.
+
+```text
+error[E0382]: borrow of moved value: `s1`
+ --> src/main.rs:4:16
+  |
+2 |     let s1 = String::from("halo");
+  |         -- move occurs because `s1` has type `String`, which does not implement the `Copy` trait
+3 |     let s2 = s1;
+  |              -- value moved here
+4 |     println!("{s1}");
+  |                ^^ value borrowed here after move
+```
+
+Cara membacanya: cari baris yang ditandai "value moved here", lalu lihat pemakaian setelahnya. Compiler sudah menunjukkan titik masalahnya. Perbaikannya bisa berupa memakai `s2`, memanggil `clone()` sebelum berpindah, atau mengubah fungsi agar menerima referensi.
+
+<Callout type="warn" title="Clone bukan solusi default">
+`clone()` memang menyelesaikan error, tetapi ia menyalin data. Jika tujuan Anda hanya membaca nilai, pinjam dengan `&` dan biarkan pemilik aslinya tetap hidup.
+</Callout>
+
+## Ringkasan
+
+- Setiap nilai punya satu pemilik; kepemilikan berpindah saat nilai dipindahkan (move).
+- `String` dan tipe ber-heap lain tidak `Copy`, sehingga variabel asal menjadi tidak valid setelah move.
+- `clone()` membuat salinan penuh dan berbiaya; tipe `Copy` disalin murah.
+- Parameter dan nilai kembalian fungsi ikut memindahkan kepemilikan, kecuali Anda memakai referensi.
+- `Drop` berjalan otomatis saat pemilik keluar dari cakupan, dengan urutan terbalik dari deklarasi.
+
+## Latihan
+
+1. Buat fungsi yang menerima `String`, mengembalikan `String` yang sudah diubah menjadi huruf besar, lalu panggil fungsi itu dan cetak hasilnya tanpa membuat variabel asal tetap hidup.
+2. Ubah fungsi pada latihan pertama agar menerima `&str` dan mengembalikan `String` baru, lalu bandingkan mana yang lebih mudah dipakai.
+3. Tulis program dengan tiga variabel `String`, pindahkan salah satunya ke fungsi, dan jelaskan mengapa pemakaian setelah pemindahan ditolak compiler.

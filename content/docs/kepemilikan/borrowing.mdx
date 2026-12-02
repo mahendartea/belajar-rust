@@ -1,0 +1,179 @@
+---
+title: "Pinjaman & Referensi (Borrowing)"
+description: "Meminjam nilai lewat referensi immutable dan mutable tanpa memindahkan kepemilikannya"
+icon: "Lock"
+---
+
+Meminjam (borrowing) memungkinkan Anda memakai nilai tanpa mengambil kepemilikannya. Referensi adalah cara Rust menyatakan pinjaman itu, dan compiler memastikan setiap pinjaman selalu aman. Halaman ini membahas aturan pinjaman beserta error yang paling sering muncul.
+
+## Referensi Immutable dan Mutable
+
+Ada dua bentuk referensi. `&T` adalah referensi immutable: Anda boleh membacanya, tetapi tidak boleh mengubahnya. `&mut T` adalah referensi mutable: Anda boleh membaca sekaligus mengubah nilai yang ditunjuk.
+
+```rust title="src/main.rs"
+fn hitung_panjang(teks: &String) -> usize {
+    teks.len()
+}
+
+fn tambah_item(daftar: &mut Vec<String>, item: &str) {
+    daftar.push(String::from(item));
+}
+
+fn main() {
+    let nama = String::from("Rust");
+    println!("{} huruf", hitung_panjang(&nama));
+
+    let mut buah = vec![String::from("apel")];
+    tambah_item(&mut buah, "jeruk");
+    println!("{:?}", buah);
+}
+```
+
+Perhatikan tanda `&` saat memanggil fungsi: `hitung_panjang(&nama)` meminjamkan `nama` sebagai referensi immutable, sedangkan `tambah_item(&mut buah, ...)` meminjamkan `buah` secara mutable. Variabel `buah` juga harus dideklarasikan dengan `mut` agar boleh diubah.
+
+## Aturan Inti: Banyak atau Satu
+
+Aturan pinjaman dapat diringkas menjadi satu kalimat: pada satu waktu, Anda boleh memiliki banyak referensi immutable **atau** satu referensi mutable, tetapi tidak keduanya.
+
+```rust title="src/main.rs"
+fn main() {
+    let mut data = String::from("halo");
+
+    let a = &data;
+    let b = &data;
+    println!("{a} {b}"); // dua pinjaman immutable, aman
+
+    let c = &mut data;   // pinjaman sebelumnya sudah selesai
+    c.push('!');
+    println!("{c}");
+}
+```
+
+Mengapa aturannya seketat ini? Referensi immutable menjamin nilai tidak berubah selama dibaca. Referensi mutable menjamin tidak ada pembaca lain saat nilai diubah. Dengan begitu, Rust mencegah data race dan iterator yang tiba-tiba menjadi tidak valid, semuanya saat kompilasi.
+
+<Callout type="info" title="Analogi sederhana">
+Bayangkan sebuah dokumen. Banyak orang boleh membacanya bersamaan, tetapi jika seseorang sedang menyunting, tidak boleh ada yang membaca pada saat yang sama.
+</Callout>
+
+## Referensi Tidak Boleh Menggantung
+
+Referensi harus selalu menunjuk data yang masih hidup. Referensi yang menunjuk data yang sudah dibebaskan disebut referensi menggantung (dangling reference), dan Rust menolaknya saat kompilasi.
+
+```rust title="src/main.rs"
+fn buat() -> &String {
+    let s = String::from("sementara");
+    &s
+}
+
+fn main() {
+    let hasil = buat();
+    println!("{hasil}");
+}
+```
+
+Fungsi `buat` membuat `s` di dalam tubuhnya, lalu mengembalikan referensi ke `s`. Ketika fungsi selesai, `s` di-drop, sehingga referensi itu akan menunjuk memori yang tidak lagi valid. Compiler menolak kode ini dengan E0106: tipe kembalian membutuhkan lifetime, dan tidak ada nilai milik pemanggil yang bisa dipinjam. Solusinya adalah mengembalikan `String` (owned), bukan `&String`.
+
+## Memperbaiki Fungsi agar Menerima Referensi
+
+Parameter `&String` terlalu sempit. Fungsi yang hanya perlu membaca teks sebaiknya menerima `&str`, karena `String` maupun literal teks bisa dipinjamkan sebagai `&str`.
+
+```rust title="src/main.rs"
+fn sapa(nama: &str) -> String {
+    format!("Halo, {nama}!")
+}
+
+fn main() {
+    let dimiliki = String::from("Budi");
+    println!("{}", sapa(&dimiliki));
+    println!("{}", sapa("Sari"));
+}
+```
+
+Dengan cara yang sama, fungsi yang membaca kumpulan nilai sebaiknya menerima `&[T]` daripada `&Vec<T>`. Slice seperti itu berlaku untuk `Vec`, array, dan potongan data lain, dan bentuk lengkapnya dibahas di halaman [Slice](/docs/kepemilikan/slices).
+
+## Error E0499 dan E0502
+
+Dua error pinjaman yang paling sering Anda temui adalah E0499 (dua pinjaman mutable) dan E0502 (pinjaman mutable saat masih ada pinjaman immutable). E0502 muncul misalnya ketika Anda menulis `let a = &data;` lalu `let b = &mut data;` padahal `a` masih dipakai setelahnya.
+
+```rust title="src/main.rs"
+fn main() {
+    let mut data = String::from("halo");
+    let a = &mut data;
+    let b = &mut data;
+    a.push('!');
+    b.push('?');
+}
+```
+
+```text
+error[E0499]: cannot borrow `data` as mutable more than once at a time
+ --> src/main.rs:4:13
+  |
+3 |     let a = &mut data;
+  |             --------- first mutable borrow occurs here
+4 |     let b = &mut data;
+  |             ^^^^^^^^^ second mutable borrow occurs here
+5 |     a.push('!');
+  |     - first borrow later used here
+```
+
+Ada tiga cara mengatasinya:
+
+- **Batasi cakupan (scope)**: selesaikan pemakaian pinjaman pertama sebelum membuat pinjaman kedua, misalnya dengan blok kurung kurawal atau urutan pernyataan yang tepat.
+- **Clone**: salin datanya bila Anda memang butuh dua nilai terpisah. Ini berbiaya, jadi gunakan hanya bila perlu.
+- **Pisahkan field**: pinjam field struct yang berbeda secara terpisah. Borrow checker memahami bahwa dua field berbeda adalah dua lokasi berbeda.
+
+```rust title="src/main.rs"
+struct Akun {
+    nama: String,
+    saldo: i64,
+}
+
+fn main() {
+    let mut akun = Akun {
+        nama: String::from("Budi"),
+        saldo: 100,
+    };
+
+    let nama = &akun.nama;
+    let saldo = &mut akun.saldo;
+    *saldo += 50;
+    println!("{nama}: {saldo}");
+}
+```
+
+### Non-Lexical Lifetimes
+
+Sejak Rust 2018, masa hidup pinjaman tidak lagi berpatokan pada akhir blok. Pinjaman berakhir pada pemakaian terakhirnya. Konsep ini disebut non-lexical lifetimes (NLL).
+
+```rust title="src/main.rs"
+fn main() {
+    let mut data = String::from("halo");
+    let a = &data;
+    println!("{a}"); // pemakaian terakhir a
+
+    let b = &mut data; // boleh, karena a sudah tidak dipakai
+    b.push('!');
+    println!("{b}");
+}
+```
+
+Tanpa NLL, kode di atas akan ditolak karena `a` dianggap hidup sampai akhir blok. Dengan NLL, compiler melihat bahwa `a` tidak dipakai lagi setelah `println!`, sehingga pinjaman mutable berikutnya aman.
+
+## Kapan Mengembalikan Nilai dan Kapan Referensi
+
+Aturan praktisnya sederhana: kembalikan nilai milik sendiri (owned) bila fungsi membuat data baru, dan kembalikan referensi hanya bila data itu jelas dimiliki oleh salah satu input. Fungsi yang menggabungkan dua teks, misalnya, menciptakan `String` baru sehingga wajar mengembalikan nilai owned. Jika fungsi mengembalikan referensi ke salah satu input, Anda harus menulis anotasi lifetime agar compiler tahu relasinya; topik itu dibahas di halaman [Lifetime](/docs/kepemilikan/lifetimes).
+
+## Ringkasan
+
+- `&T` meminjam untuk dibaca, `&mut T` meminjam untuk diubah.
+- Banyak pinjaman immutable atau satu pinjaman mutable, tidak keduanya pada saat bersamaan.
+- Referensi tidak boleh menunjuk data yang sudah dibebaskan.
+- Parameter sebaiknya memakai `&str` dan `&[T]` agar lebih fleksibel.
+- NLL membuat pinjaman berakhir pada pemakaian terakhir, bukan di akhir blok.
+
+## Latihan
+
+1. Tulis fungsi `cari_terbesar(&[i32]) -> Option<i32>` yang tidak mengambil kepemilikan slice, lalu panggil dengan `Vec` dan array.
+2. Perbaiki program yang memiliki dua pinjaman mutable bersamaan dengan membatasi cakupan salah satunya, tanpa memakai `clone()`.
+3. Buat struct dengan dua field, pinjam satu field secara immutable dan field lain secara mutable dalam satu fungsi, lalu cetak keduanya.

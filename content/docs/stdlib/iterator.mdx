@@ -1,0 +1,178 @@
+---
+title: Iterator
+description: Mengolah urutan data secara lazy dengan adaptor dan konsumen yang dapat dirangkai
+icon: Repeat
+---
+
+Iterator adalah cara standar Rust memproses urutan nilai. Ia menghasilkan satu elemen pada satu waktu melalui `next` dan dapat dirangkai menjadi pipeline ringkas tanpa kehilangan performa. Sebagian besar koleksi dan rentang angka dapat diubah menjadi iterator.
+
+## Trait Iterator dan next
+
+Trait `Iterator` mewajibkan satu metode, yaitu `next`. Setiap pemanggilan mengembalikan `Some(item)` selama masih ada elemen, lalu `None` ketika iterator habis. Loop `for` memakai `IntoIterator` untuk mengubah koleksi menjadi iterator, lalu memanggil `next` berulang kali.
+
+Adaptor seperti `map` dan `filter` bersifat lazy. Keduanya tidak langsung bekerja, melainkan membangun iterator baru yang menyimpan instruksi. Pekerjaan baru berjalan ketika konsumen seperti `collect` meminta elemen, sehingga sisa data yang tidak dibutuhkan tidak pernah diproses.
+
+```rust title="src/main.rs"
+fn main() {
+    let angka = vec![10, 20, 30];
+    let mut iter = angka.iter();
+
+    println!("{:?}", iter.next());
+    println!("{:?}", iter.next());
+    println!("{:?}", iter.next());
+    println!("{:?}", iter.next());
+
+    let siap = vec![1, 2, 3].into_iter().map(|n| n * 2);
+    println!("belum ada yang diproses");
+    let hasil: Vec<i32> = siap.collect();
+    println!("{:?}", hasil);
+}
+```
+
+`angka.iter()` meminjam elemen sehingga `angka` tetap dapat dipakai. Gunakan `into_iter()` untuk mengambil kepemilikan atau `iter_mut()` untuk mengubah elemen di tempat.
+
+## Adaptor yang Sering Dipakai
+
+Adaptor mengubah satu iterator menjadi iterator lain tanpa mengalokasikan koleksi di antara langkah.
+
+- `map` mengubah setiap elemen; `filter` menyisakan yang lolos predikat; `filter_map` menggabungkan keduanya untuk konversi yang bisa gagal.
+- `take` dan `skip` membatasi dari depan; `take_while` berhenti pada kegagalan pertama.
+- `chain`, `zip`, `enumerate`, `rev`, dan `flat_map` mengubah bentuk atau urutan elemen.
+- `peekable` memungkinkan Anda melihat elemen berikutnya tanpa mengambilnya.
+
+```rust title="src/main.rs"
+fn main() {
+    let hasil: Vec<i32> = (1..=10)
+        .filter(|n| *n % 2 == 0)
+        .map(|n| n * n)
+        .take(3)
+        .collect();
+
+    let angka: Vec<i32> = ["1", "dua", "3"].iter().filter_map(|s| s.parse().ok()).collect();
+    let gabungan: Vec<i32> = (1..=3).chain(8..=9).rev().collect();
+    let kata: Vec<&str> = ["halo dunia", "selamat pagi"].iter().flat_map(|k| k.split_whitespace()).collect();
+
+    println!("{:?} {:?} {:?}", hasil, angka, gabungan);
+    println!("{:?}", kata);
+}
+```
+
+```text
+[4, 16, 36] [1, 3] [9, 8, 3, 2, 1]
+["halo", "dunia", "selamat", "pagi"]
+```
+
+`filter_map` membuang elemen yang gagal dikonversi tanpa `unwrap`. `zip` berhenti ketika salah satu iterator habis, sedangkan `enumerate` menambahkan indeks mulai dari nol.
+
+## Konsumen
+
+Konsumen mengakhiri rantai dan menghasilkan nilai tunggal. `collect` mengumpulkan elemen ke koleksi, `sum` dan `product` menghitung total, dan `count` menghitung jumlah elemen. `fold` menggabungkan elemen dengan akumulator, `any` dan `all` menguji predikat, `find` mencari elemen pertama yang cocok, `position` mencari indeksnya, dan `max_by_key` memilih nilai terbesar berdasarkan kunci.
+
+```rust title="src/main.rs"
+fn main() {
+    let angka = vec![4, 7, 2, 9, 5];
+
+    println!("{} {}", angka.iter().sum::<i32>(), angka.iter().product::<i32>());
+    println!("{}", angka.iter().filter(|n| **n > 3).count());
+    println!("{:?} {:?}", angka.iter().find(|n| **n > 5), angka.iter().position(|n| *n == 2));
+    println!("{:?}", angka.iter().max_by_key(|n| **n));
+
+    let total = angka.iter().fold(0, |acc, n| acc + n);
+    println!("{} {} {}", total, angka.iter().any(|n| *n > 8), angka.iter().all(|n| *n > 0));
+}
+```
+
+```text
+27 2520
+3
+Some(7) Some(2)
+Some(9)
+27 true true
+```
+
+## Membuat Iterator Kustom
+
+Anda dapat membuat iterator sendiri dengan mengimplementasikan trait `Iterator`. Cukup tentukan `type Item` dan tulis logika `next`; ketika `next` mengembalikan `None`, iterator dianggap selesai. Seluruh adaptor dan konsumen standar kemudian tersedia secara gratis.
+
+```rust title="src/main.rs"
+struct HitungMundur {
+    sisa: u32,
+}
+
+impl Iterator for HitungMundur {
+    type Item = u32;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.sisa == 0 {
+            return None;
+        }
+        self.sisa -= 1;
+        Some(self.sisa)
+    }
+}
+
+fn main() {
+    for n in (HitungMundur { sisa: 3 }) {
+        println!("{}", n);
+    }
+}
+```
+
+## Mengembalikan impl Iterator
+
+Fungsi dapat mengembalikan iterator tanpa menyebut tipe konkretnya dengan `impl Iterator<Item = T>`. Ini berguna ketika tipe sebenarnya panjang dan rumit. Tipe `impl Trait` pada posisi kembalian hanya mewakili satu tipe konkret; jika perlu memilih di antara dua iterator berbeda, gunakan `Box<dyn Iterator<Item = T>>`.
+
+```rust title="src/main.rs"
+fn genap(batas: u32) -> impl Iterator<Item = u32> {
+    (0..batas).filter(|n| *n % 2 == 0)
+}
+
+fn main() {
+    let hasil: Vec<u32> = genap(10).collect();
+    println!("{:?}", hasil);
+}
+```
+
+## Performa dan Pipeline Data
+
+Rantai iterator dikompilasi menjadi loop yang setara dengan kode manual. Tidak ada alokasi tambahan untuk setiap adaptor karena adaptor hanya membungkus iterator sebelumnya. Hindari mengumpulkan ke `Vec` di tengah rantai lalu mengulanginya lagi, karena itu menciptakan alokasi yang tidak perlu.
+
+```rust title="src/main.rs"
+struct Karyawan { nama: &'static str, gaji: u32 }
+
+fn main() {
+    let data = vec![
+        Karyawan { nama: "Sari", gaji: 7000 },
+        Karyawan { nama: "Budi", gaji: 4500 },
+        Karyawan { nama: "Tono", gaji: 9000 },
+    ];
+
+    let total: u32 = data.iter().filter(|k| k.gaji > 5000).map(|k| k.gaji).sum();
+    println!("total gaji: {}", total);
+
+    for (nomor, k) in data.iter().enumerate() {
+        println!("{}. {}: {}", nomor + 1, k.nama, k.gaji);
+    }
+}
+```
+
+```text
+total gaji: 16000
+1. Sari: 7000
+2. Budi: 4500
+3. Tono: 9000
+```
+
+## Ringkasan
+
+- `Iterator` menghasilkan elemen satu per satu melalui `next`.
+- Adaptor bersifat lazy dan baru berjalan ketika konsumen meminta elemen.
+- `map`, `filter`, `filter_map`, `zip`, dan `flat_map` membentuk ulang urutan.
+- `collect`, `sum`, `fold`, `find`, dan `max_by_key` mengakhiri pipeline.
+- Iterator kustom cukup mengimplementasikan `next` dan `type Item`.
+
+## Latihan
+
+1. Dari rentang 1 sampai 100, ambil bilangan yang habis dibagi tiga, kuadratkan, lalu jumlahkan dengan `map`, `filter`, dan `sum`.
+2. Buat iterator kustom yang menghasilkan bilangan Fibonacci hingga batas tertentu, lalu cetak sepuluh nilai pertamanya.
+3. Tulis fungsi yang menerima daftar kata dan mengembalikan `impl Iterator` berisi kata yang panjangnya lebih dari empat huruf, lalu cetak hasilnya.

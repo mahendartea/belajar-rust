@@ -1,0 +1,190 @@
+---
+title: "Smart Pointer"
+description: "Mengelola data di heap dengan Box, Rc, RefCell, Arc, dan Mutex sesuai kebutuhan kepemilikan"
+icon: "Box"
+---
+
+Sejauh ini Anda menyimpan data di stack dan meminjamnya dengan referensi. Pola itu sederhana dan cepat, tetapi tidak selalu cukup. Kadang sebuah nilai harus hidup lebih lama daripada fungsi yang membuatnya, dibagi ke beberapa pemilik, atau diubah melalui referensi yang tampak tidak dapat diubah. Di sinilah smart pointer (pointer pintar) berperan.
+
+Smart pointer adalah tipe yang berperilaku seperti pointer, tetapi membawa aturan tambahan tentang kepemilikan dan masa hidup data. Halaman ini membahas pilihan yang paling sering dipakai di Rust beserta alasan memilihnya.
+
+## Kapan Data Perlu Dialokasikan di Heap
+
+Data di stack memiliki ukuran yang diketahui saat kompilasi dan masa hidup yang terikat pada scope. Ketika salah satu syarat itu tidak terpenuhi, Anda memindahkan data ke heap (tumpukan) dan menyimpan alamatnya di stack.
+
+Tiga situasi umum yang menuntut alokasi heap:
+
+- Ukuran data tidak diketahui saat kompilasi, misalnya isi koleksi yang tumbuh saat program berjalan.
+- Data perlu dibagikan ke beberapa pemilik yang masa hidupnya berbeda.
+- Data harus dialokasikan agar tipe rekursif memiliki ukuran yang pasti.
+
+## `Box<T>`: Alokasi Sederhana
+
+`Box<T>` adalah smart pointer paling dasar. Ia menyimpan nilai bertipe `T` di heap, sementara variabel di stack hanya menyimpan alamatnya. Kepemilikan tetap tunggal: ketika `Box` keluar dari scope, nilainya dihapus.
+
+```rust title="src/main.rs"
+enum Bentuk {
+    Lingkaran(f64),
+    Kotak(f64),
+}
+
+fn luas(bentuk: &Bentuk) -> f64 {
+    match bentuk {
+        Bentuk::Lingkaran(r) => 3.14 * r * r,
+        Bentuk::Kotak(sisi) => sisi * sisi,
+    }
+}
+
+fn main() {
+    let kotak = Box::new(Bentuk::Kotak(4.0));
+    println!("Luas kotak: {}", luas(&kotak));
+}
+```
+
+`Box::new` memindahkan nilai ke heap. Dereferensi terjadi otomatis ketika Anda memanggil `luas(&kotak)`, karena `&Box<Bentuk>` dapat dipinjam sebagai `&Bentuk`.
+
+`Box` juga menyelesaikan masalah tipe rekursif. Struct tidak dapat memuat dirinya sendiri secara langsung karena ukurannya menjadi tak terhingga, tetapi `Box` berukuran tetap, yaitu satu alamat. Pemakaian lain adalah menyimpan nilai besar agar tidak disalin saat dipindahkan, dan menyimpan trait object seperti `Box<dyn Error>`.
+
+## Deref dan Drop
+
+Dua trait membuat smart pointer terasa seperti referensi biasa.
+
+`Deref` memungkinkan tipe Anda dipakai dengan operator `*` dan ikut serta dalam deref coercion. Ketika sebuah fungsi mengharapkan `&str` tetapi Anda memberi `&String`, compiler memanggil `Deref` berulang kali sampai tipe yang cocok ditemukan.
+
+```rust title="src/main.rs"
+use std::ops::Deref;
+
+struct Meter(f64);
+
+impl Deref for Meter {
+    type Target = f64;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+fn main() {
+    let jarak = Meter(12.5);
+
+    // Deref coercion: &Meter menjadi &f64
+    let nilai: &f64 = &jarak;
+    println!("Jarak: {} meter", nilai + 0.5);
+}
+```
+
+`Drop` memberi Anda kesempatan menjalankan kode pembersihan sebelum nilai dihapus. Compiler memanggil `drop` secara otomatis ketika nilai keluar dari scope, termasuk saat nilai dibuang karena error.
+
+```rust title="src/main.rs"
+struct Koneksi {
+    nama: String,
+}
+
+impl Drop for Koneksi {
+    fn drop(&mut self) {
+        println!("Menutup koneksi ke {}", self.nama);
+    }
+}
+
+fn main() {
+    let _koneksi = Koneksi { nama: String::from("database") };
+    println!("Koneksi masih dipakai");
+}
+```
+
+Anda tidak dapat memanggil `drop` secara manual. Jika ingin membuang nilai lebih awal, gunakan `std::mem::drop`.
+
+## `Rc<T>`: Berbagi Kepemilikan
+
+`Rc<T>` (reference counted) memungkinkan beberapa pemilik untuk satu nilai di heap. Setiap `Rc::clone` hanya menaikkan penghitung referensi, bukan menyalin isinya, dan data baru dihapus ketika penghitung mencapai nol. Gunakan `Rc::strong_count` untuk melihat jumlah pemilik saat ini.
+
+`Rc` memiliki dua keterbatasan penting: ia tidak thread-safe karena penghitungnya tidak atomik, dan ia hanya memberi akses immutable. Untuk kebutuhan itu, Rust menyediakan `Arc` dan `RefCell`.
+
+## `RefCell<T>` dan Interior Mutability
+
+`RefCell<T>` memindahkan pemeriksaan aturan pinjam dari waktu kompilasi ke waktu eksekusi. Pola ini disebut interior mutability (mutabilitas interior): Anda dapat mengubah data melalui referensi immutable, dengan syarat tidak ada pinjaman lain yang aktif saat itu.
+
+```rust title="src/main.rs"
+use std::cell::RefCell;
+
+fn main() {
+    let nilai = RefCell::new(10);
+
+    {
+        let mut pinjaman = nilai.borrow_mut();
+        *pinjaman += 5;
+    }
+
+    println!("Nilai sekarang: {}", nilai.borrow());
+}
+```
+
+`borrow` menghasilkan `Ref<T>`, sedangkan `borrow_mut` menghasilkan `RefMut<T>`. Keduanya mencatat pinjaman yang aktif. Aturan tetap sama seperti borrow checker: banyak pinjaman immutable diperbolehkan, tetapi pinjaman mutable harus tunggal.
+
+Jika aturan itu dilanggar saat program berjalan, `RefCell` akan panic. Karena itu, gunakan `try_borrow` atau `try_borrow_mut` bila pelanggaran mungkin terjadi dan harus ditangani dengan rapi.
+
+<Callout type="warn" title="Panic saat runtime">
+Kesalahan pinjaman pada `RefCell` tidak terdeteksi compiler. Uji kode Anda dengan cermat, terutama ketika beberapa bagian program memegang pinjaman secara bersamaan.
+</Callout>
+
+## Kombinasi `Rc<RefCell<T>>`
+
+`Rc` memberi banyak pemilik, `RefCell` memberi mutabilitas. Menggabungkannya menghasilkan nilai yang dapat dibagi dan diubah, pola yang sering muncul pada struktur data seperti graph atau pohon dengan referensi balik.
+
+```rust title="src/main.rs"
+use std::cell::RefCell;
+use std::rc::Rc;
+
+#[derive(Debug)]
+struct Catatan {
+    isi: Vec<String>,
+}
+
+fn main() {
+    let bersama = Rc::new(RefCell::new(Catatan { isi: Vec::new() }));
+
+    let a = Rc::clone(&bersama);
+    let b = Rc::clone(&bersama);
+
+    a.borrow_mut().isi.push(String::from("dari a"));
+    b.borrow_mut().isi.push(String::from("dari b"));
+
+    println!("Pemilik: {}", Rc::strong_count(&bersama));
+    println!("{:?}", bersama.borrow().isi);
+}
+```
+
+Setiap pemanggilan `borrow_mut` harus selesai sebelum pemanggilan berikutnya. Menyimpan `RefMut` dalam variabel lalu meminjam lagi pada scope yang sama akan menyebabkan panic.
+
+## `Arc<T>` dan `Mutex<T>`
+
+Ketika data dibagi antar thread, gunakan `Arc<T>` (atomic reference counted) sebagai pengganti `Rc<T>`. Penghitungnya memakai operasi atomik sehingga aman diakses bersamaan. Namun `Arc` saja masih memberi akses immutable; untuk mengubah data bersama, bungkus dengan `Mutex<T>` yang mengizinkan satu thread memegang lock pada satu waktu.
+
+Pola `Arc<Mutex<T>>` memaksa setiap akses melewati `lock`, sehingga penulisan tidak terjadi bersamaan. Pembahasan lengkap tentang `Mutex`, poisoning, dan pola konkurensi ada di halaman [Konkurensi dengan Thread](/docs/lanjutan/concurrency).
+
+## Memilih Smart Pointer yang Tepat
+
+Gunakan panduan berikut sebagai titik awal:
+
+- `Box<T>` untuk kepemilikan tunggal di heap, tipe rekursif, atau trait object.
+- `Rc<T>` untuk berbagi kepemilikan dalam satu thread tanpa mutasi.
+- `RefCell<T>` untuk mutasi melalui referensi immutable dalam satu thread.
+- `Rc<RefCell<T>>` untuk data yang dibagi dan diubah dalam satu thread.
+- `Arc<T>` untuk berbagi kepemilikan lintas thread.
+- `Arc<Mutex<T>>` untuk data yang dibagi dan diubah lintas thread.
+
+Mulailah dari yang paling sederhana. Gunakan `Box` bila cukup, dan naikkan kompleksitas hanya ketika compiler menunjukkan kebutuhan yang nyata.
+
+## Ringkasan
+
+- `Box<T>` menyimpan nilai di heap dengan satu pemilik dan berguna untuk tipe rekursif.
+- `Deref` membuat smart pointer dapat dipakai seperti referensi, sedangkan `Drop` menjalankan pembersihan otomatis.
+- `Rc<T>` berbagi kepemilikan dalam satu thread, tetapi data tetap immutable dan tidak thread-safe.
+- `RefCell<T>` memberi mutabilitas interior dengan pemeriksaan pinjaman saat runtime.
+- `Arc<Mutex<T>>` adalah pasangan yang aman untuk state bersama antar thread.
+
+## Latihan
+
+1. Buat enum `Ekspresi` yang mendukung angka dan penjumlahan dua ekspresi, lalu gunakan `Box` agar tipe tersebut valid secara rekursif.
+2. Buat daftar `Rc<RefCell<Vec<String>>>` yang dibagikan ke dua fungsi; satu fungsi menambah item, fungsi lain mencetak isinya.
+3. Ubah contoh penghitung `Arc<Mutex<i32>>` menjadi empat thread yang masing-masing menambah nilai sepuluh kali, lalu pastikan hasil akhirnya 40.

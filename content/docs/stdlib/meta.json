@@ -1,0 +1,12 @@
+{
+  "title": "Standard Library",
+  "icon": "Package",
+  "pages": [
+    "index",
+    "option-result",
+    "string",
+    "vec-hashmap",
+    "iterator",
+    "closure"
+  ]
+}

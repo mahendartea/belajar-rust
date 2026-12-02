@@ -1,0 +1,46 @@
+---
+title: Generics & Trait
+description: Menulis kode fleksibel dengan generics dan mendefinisikan perilaku lewat trait
+icon: Layers
+---
+
+Generics memungkinkan satu fungsi atau struct bekerja untuk banyak tipe tanpa duplikasi,
+sementara trait mendefinisikan perilaku yang dapat dimiliki bersama oleh tipe-tipe berbeda.
+Keduanya adalah fondasi dari hampir seluruh ekosistem Rust, termasuk `Vec`, `Option`, dan
+`Iterator` yang Anda pakai setiap hari.
+
+Yang membuat keduanya istimewa adalah biayanya nol saat runtime: compiler menghasilkan kode
+khusus untuk setiap tipe konkret melalui monomorphization, kecuali Anda secara sadar memilih
+dynamic dispatch.
+
+## Yang akan Anda pelajari
+
+- Menulis fungsi, struct, dan enum generik dengan batasan trait.
+- Menggunakan `where`, `impl Trait`, dan assosiated type secara tepat.
+- Mendefinisikan trait, memberikan implementasi default, dan menurunkan trait dengan `derive`.
+- Membedakan static dispatch (`impl Trait`) dan dynamic dispatch (`dyn Trait`).
+- Mengenali object safety dan kapan memilih enum sebagai alternatif.
+
+<Cards>
+  <Card title="Generics" href="/docs/generics-traits/generics">
+    Parameter tipe, trait bound, where clause, dan monomorphization.
+  </Card>
+  <Card title="Trait" href="/docs/generics-traits/traits">
+    Kontrak perilaku, implementasi, default method, dan orphan rule.
+  </Card>
+  <Card title="Trait Object" href="/docs/generics-traits/trait-objects">
+    Box dyn, koleksi heterogen, dan dynamic dispatch.
+  </Card>
+</Cards>
+
+## Prasyarat
+
+<Callout type="info" title="Konsep yang perlu diingat">
+Anda perlu nyaman dengan [struct dan enum](/docs/struktur-data) serta
+[metode](/docs/struktur-data/metode). Trait dibangun langsung di atas konsep tersebut.
+</Callout>
+
+## Setelah modul ini
+
+Anda akan mengenali pola trait yang dipakai di library populer dan mampu merancang API yang
+fleksibel tanpa mengorbankan performa.

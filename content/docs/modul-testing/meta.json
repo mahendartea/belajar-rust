@@ -1,0 +1,9 @@
+{
+  "title": "Modul & Pengujian",
+  "icon": "TestTube",
+  "pages": [
+    "index",
+    "modules",
+    "testing"
+  ]
+}

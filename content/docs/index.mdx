@@ -1,0 +1,105 @@
+---
+title: "Panduan Belajar Rust"
+description: "Mulai perjalanan Anda menguasai Rust — dari sintaks dasar sampai konkurensi dan proyek nyata."
+icon: "BookOpen"
+---
+
+Selamat datang di **Belajar Rust**, panduan pemrograman Rust berbahasa Indonesia yang disusun
+untuk pembaca yang ingin memahami bahasa ini secara menyeluruh, bukan sekadar menyalin kode.
+
+Materi diadaptasi dari [Comprehensive Rust](https://google.github.io/comprehensive-rust/) —
+kursus Rust buatan tim Android di Google — lalu ditulis ulang, disederhanakan, dan disesuaikan
+untuk pembaca Indonesia. Setiap halaman memuat penjelasan konsep, contoh kode yang bisa
+dijalankan, ringkasan, dan latihan.
+
+## Untuk siapa panduan ini?
+
+Panduan ini cocok untuk Anda yang:
+
+- sudah pernah menulis kode dalam bahasa lain (Python, JavaScript, Go, C, C++, Java, atau lainnya);
+- ingin memahami **mengapa** Rust bekerja seperti itu, bukan hanya **bagaimana** sintaksnya;
+- belum pernah menyentuh Rust sama sekali, atau sempat mencoba lalu menyerah di borrow checker.
+
+Anda **tidak perlu** menguasai C++ atau manajemen memori manual. Justru sebaliknya: Rust
+dirancang agar Anda bisa menulis kode sistem yang aman tanpa latar belakang tersebut.
+
+<Callout type="info" title="Prasyarat">
+Anda perlu memahami dasar pemrograman: variabel, percabangan, perulangan, dan fungsi.
+Pengalaman dengan tipe data statis akan membantu, tetapi tidak wajib.
+</Callout>
+
+## Yang akan Anda pelajari
+
+Sepuluh modul disusun berurutan. Setiap modul mengasumsikan Anda sudah menyelesaikan modul
+sebelumnya.
+
+<Cards>
+  <Card title="1. Pengenalan" href="/docs/pengenalan">
+    Apa itu Rust, instalasi toolchain, program pertama, dan dasar Cargo.
+  </Card>
+  <Card title="2. Dasar-Dasar Rust" href="/docs/dasar">
+    Nilai, variabel, tipe data, kontrol alur, fungsi, tuple, dan array.
+  </Card>
+  <Card title="3. Kepemilikan & Referensi" href="/docs/kepemilikan">
+    Ownership, borrowing, lifetime, dan slice — fondasi keamanan memori Rust.
+  </Card>
+  <Card title="4. Struct, Enum & Pattern" href="/docs/struktur-data">
+    Membuat tipe data sendiri, metode, enum, dan pencocokan pola.
+  </Card>
+  <Card title="5. Generics & Trait" href="/docs/generics-traits">
+    Abstraksi tanpa kehilangan performa, trait, dan dynamic dispatch.
+  </Card>
+  <Card title="6. Standard Library" href="/docs/stdlib">
+    Option, Result, String, Vec, HashMap, iterator, dan closure.
+  </Card>
+  <Card title="7. Penanganan Error" href="/docs/error-handling">
+    Panic versus Result, operator ?, dan tipe error buatan sendiri.
+  </Card>
+  <Card title="8. Modul & Pengujian" href="/docs/modul-testing">
+    Organisasi proyek dengan modul, lalu pengujian unit dan integrasi.
+  </Card>
+  <Card title="9. Topik Lanjutan" href="/docs/lanjutan">
+    Smart pointer, konkurensi, async, unsafe Rust, dan macro.
+  </Card>
+  <Card title="10. Latihan & Proyek" href="/docs/latihan">
+    Bangun aplikasi CLI daftar tugas secara bertahap, lengkap dengan solusi.
+  </Card>
+</Cards>
+
+## Cara memakai dokumentasi ini
+
+<Steps>
+  <Step>Baca satu halaman sampai selesai tanpa melompat ke kode jawaban.</Step>
+  <Step>Salin contoh kode ke proyek Cargo atau Rust Playground, lalu jalankan.</Step>
+  <Step>Ubah sedikit kodenya — ganti tipe, hapus satu baris — dan amati pesan compiler.</Step>
+  <Step>Kerjakan bagian **Latihan** sebelum membuka halaman berikutnya.</Step>
+  <Step>Setelah modul 8, kerjakan proyek akhir di modul 10 untuk menguji pemahaman Anda.</Step>
+</Steps>
+
+## Konvensi yang dipakai
+
+- Semua kode menggunakan **Rust edisi 2021** dan compiler stabil versi 1.75 atau lebih baru.
+- Blok kode diberi nama file, misalnya `src/main.rs`, agar jelas di mana kode diletakkan.
+- Perintah terminal ditandai dengan blok `bash`.
+- Istilah teknis ditulis dalam bahasa Indonesia diikuti istilah aslinya dalam kurung pada
+  kemunculan pertama, misalnya **kepemilikan (ownership)**.
+
+<Callout type="warn" title="Compiler adalah teman">
+Pesan error Rust panjang dan kadang terasa menakutkan. Biasakan membacanya dari atas:
+biasanya compiler menyebutkan masalah, lokasi, lalu saran perbaikan. Di sepanjang panduan ini
+Anda akan sering melihat contoh error yang disengaja agar terbiasa.
+</Callout>
+
+## Cara cepat memulai
+
+Jika Rust belum terpasang, buka [Instalasi & Persiapan](/docs/pengenalan/instalasi).
+Jika sudah, langsung menuju [Program Pertama: Hello, World!](/docs/pengenalan/hello-world)
+atau mulai dari [Mengenal Rust](/docs/pengenalan).
+
+## Sumber dan lisensi
+
+Panduan ini merupakan karya turunan dari **Comprehensive Rust** oleh Google dan para
+kontributornya, yang dirilis di bawah lisensi [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+Materi asli dapat diakses di [google.github.io/comprehensive-rust](https://google.github.io/comprehensive-rust/).
+
+Proyek ini adalah inisiatif pembelajaran independen dan bukan produk resmi Google.

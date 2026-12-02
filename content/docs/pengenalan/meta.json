@@ -1,0 +1,6 @@
+{
+  "title": "Pengenalan",
+  "icon": "Rocket",
+  "defaultOpen": true,
+  "pages": ["index", "instalasi", "hello-world", "cargo"]
+}

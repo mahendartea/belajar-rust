@@ -1,0 +1,179 @@
+---
+title: Closure
+description: Fungsi anonim yang menangkap lingkungannya, dari sintaks dasar hingga trait Fn
+icon: SquareFunction
+---
+
+Closure adalah fungsi anonim yang dapat menyimpan referensi ke variabel di sekitarnya. Sifat ini membuatnya cocok untuk callback, iterator, dan logika singkat tanpa fungsi bernama. Rust mengatur penangkapan nilai melalui tiga trait: `Fn`, `FnMut`, dan `FnOnce`.
+
+## Sintaks Closure
+
+Closure ditulis dengan sepasang pipa untuk parameter, diikuti ekspresi atau blok. Tipe parameter dan nilai kembalian biasanya disimpulkan compiler, meskipun anotasi tetap diperbolehkan. Closure disimpan dalam variabel dan dipanggil seperti fungsi biasa; setiap closure memiliki tipe unik yang tidak dapat dituliskan langsung.
+
+```rust title="src/main.rs"
+fn main() {
+    let tambah_satu = |x| x + 1;
+    let kali = |x: i32, y: i32| -> i32 { x * y };
+
+    println!("{} {}", tambah_satu(4), kali(3, 5));
+}
+```
+
+```text
+5 15
+```
+
+## Menangkap Lingkungan
+
+Closure dapat membaca variabel dari lingkup tempat ia didefinisikan. Compiler memilih cara penangkapan berdasarkan penggunaan: pinjaman tetap, pinjaman mutable, atau pengambilan kepemilikan. Penangkapan referensi membuat variabel asli tetap dapat dipakai setelah closure selesai.
+
+Kata kunci `move` memaksa closure mengambil kepemilikan semua nilai yang digunakan. Setelah itu variabel asli tidak dapat dipakai lagi, kecuali tipenya menyalin data seperti bilangan bulat.
+
+```rust title="src/main.rs"
+fn main() {
+    let nama = String::from("Sari");
+    let sapa = || println!("Halo, {}", nama);
+    sapa();
+    println!("masih memiliki {}", nama);
+
+    let data = vec![1, 2, 3];
+    let jumlah = move || data.iter().sum::<i32>();
+    println!("{}", jumlah());
+}
+```
+
+```text
+Halo, Sari
+masih memiliki Sari
+6
+```
+
+## Tiga Trait: Fn, FnMut, FnOnce
+
+Kemampuan closure saat dipanggil dijelaskan oleh tiga trait. `Fn` meminjam lingkungan secara tetap dan dapat dipanggil berkali-kali. `FnMut` meminjam secara mutable dan juga dapat dipanggil berkali-kali, tetapi membutuhkan binding `mut`. `FnOnce` mengambil kepemilikan nilai yang ditangkap dan hanya dapat dipanggil sekali.
+
+Closure yang hanya membaca memenuhi ketiganya, closure yang mengubah memenuhi `FnMut` dan `FnOnce`, sedangkan closure yang memindahkan nilai keluar hanya memenuhi `FnOnce`.
+
+```rust title="src/main.rs"
+fn main() {
+    let mut hitung = 0;
+    let mut tambah = || {
+        hitung += 1;
+        hitung
+    };
+    println!("{}", tambah());
+    println!("{}", tambah());
+
+    let judul = String::from("laporan");
+    let konsumsi = move || judul;
+    println!("{}", konsumsi());
+}
+```
+
+```text
+1
+2
+laporan
+```
+
+## move dan Thread
+
+Closure yang dikirim ke thread lain harus memiliki data yang ditangkapnya. Compiler tidak dapat menjamin referensi tetap hidup selama thread berjalan, sehingga `move` hampir selalu diperlukan bersama `thread::spawn`. Tanpa `move`, compiler menolak karena data bisa dibebaskan sebelum thread selesai membaca.
+
+```rust title="src/main.rs"
+use std::thread;
+
+fn main() {
+    let pesan = String::from("halo dari thread");
+
+    let handle = thread::spawn(move || {
+        println!("{}", pesan);
+    });
+
+    handle.join().unwrap();
+}
+```
+
+## Closure sebagai Parameter dan Nilai
+
+Fungsi dapat menerima closure melalui parameter generik dengan batas trait. Bentuk `impl Fn(i32) -> i32` adalah cara ringkas menulis batas yang sama. Fungsi juga dapat mengembalikan closure dengan `impl Fn`; jika closure menangkap nilai dari parameter, gunakan `move` agar nilainya ikut berpindah.
+
+Closure dapat disimpan sebagai field struct. Struct tersebut menjadi generik terhadap tipe closure, dengan batas trait yang sesuai.
+
+```rust title="src/main.rs"
+fn terapkan<F: Fn(i32) -> i32>(nilai: i32, f: F) -> i32 {
+    f(nilai)
+}
+
+fn penambah(n: i32) -> impl Fn(i32) -> i32 {
+    move |x| x + n
+}
+
+struct Validator<F: Fn(&str) -> bool> {
+    aturan: F,
+}
+
+fn main() {
+    println!("{}", terapkan(5, |x| x * 2));
+    println!("{}", penambah(5)(10));
+
+    let minimal = 4;
+    let validator = Validator {
+        aturan: |s: &str| s.len() >= minimal,
+    };
+    println!("{} {}", (validator.aturan)("rust"), (validator.aturan)("go"));
+}
+```
+
+```text
+10
+15
+true false
+```
+
+## Perbandingan dengan fn Pointer
+
+Pointer fungsi bertipe `fn(i32) -> i32` menunjuk ke fungsi biasa dan tidak menangkap lingkungan. Closure tanpa penangkapan dapat dikonversi menjadi pointer fungsi, tetapi closure yang menangkap variabel tidak bisa. Gunakan pointer fungsi ketika logikanya statis; gunakan closure ketika Anda perlu membawa konteks dari sekitarnya.
+
+```rust title="src/main.rs"
+fn tambah_satu(x: i32) -> i32 {
+    x + 1
+}
+
+fn main() {
+    let fungsi: fn(i32) -> i32 = tambah_satu;
+    println!("{}", fungsi(4));
+
+    let batas = 2;
+    let mut kata = vec!["rust", "go", "typescript", "c"];
+
+    kata.retain(|k| k.len() >= batas);
+    kata.sort_by_key(|k| k.len());
+    println!("{:?}", kata);
+}
+```
+
+```text
+5
+["go", "rust", "typescript"]
+```
+
+`retain` menerima closure predikat yang membaca `batas`, sedangkan `sort_by_key` menerima closure penentu kunci pengurutan. Keduanya menunjukkan bagaimana closure menyatukan logika dan konteks dalam satu argumen.
+
+<Callout type="info" title="Pilih batas trait yang paling longgar">
+Gunakan `Fn` jika closure hanya membaca, `FnMut` jika perlu mengubah state, dan `FnOnce` jika hanya dipanggil sekali. Batas yang longgar membuat fungsi menerima lebih banyak closure.
+</Callout>
+
+## Ringkasan
+
+- Closure adalah fungsi anonim yang dapat menangkap variabel di sekitarnya.
+- Penangkapan dapat berupa referensi, referensi mutable, atau `move`.
+- `Fn`, `FnMut`, dan `FnOnce` menyatakan kemampuan pemanggilan closure.
+- `move` diperlukan ketika closure dikirim ke thread atau disimpan lebih lama.
+- Closure dapat menjadi parameter, nilai kembalian, atau field struct.
+
+## Latihan
+
+1. Buat closure yang menyimpan penghitung dan mengembalikan nilai sebelumnya setiap kali dipanggil, lalu panggil lima kali.
+2. Tulis fungsi `buat_filter` yang menerima ambang batas dan mengembalikan `impl Fn(&str) -> bool`, lalu gunakan pada `Vec` dengan `retain`.
+3. Urutkan daftar kata berdasarkan panjangnya menggunakan `sort_by_key`, lalu urutkan lagi secara menurun menggunakan closure pembanding pada `sort_by`.

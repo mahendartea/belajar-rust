@@ -1,0 +1,180 @@
+---
+title: "Metode & Associated Function"
+description: "Menambahkan perilaku pada tipe dengan impl, self, dan associated function"
+icon: "Wrench"
+---
+
+Metode (method) adalah fungsi yang terikat pada sebuah tipe dan dipanggil melalui instance. Associated function adalah fungsi yang terkait dengan tipe tetapi tidak menerima instance. Keduanya ditulis di dalam blok `impl` dan menjadi cara utama memberi perilaku pada struct atau enum.
+
+## Blok impl dan Metode &self
+
+Blok `impl` berisi fungsi yang dimiliki sebuah tipe. Metode yang hanya membaca data memakai `&self`, yaitu referensi immutable ke instance pemanggil.
+
+```rust title="src/main.rs"
+struct Titik { x: f64, y: f64 }
+
+impl Titik {
+    fn jarak_ke(&self, lain: &Titik) -> f64 {
+        let dx = self.x - lain.x;
+        let dy = self.y - lain.y;
+        (dx * dx + dy * dy).sqrt()
+    }
+}
+
+fn main() {
+    let a = Titik { x: 0.0, y: 0.0 };
+    let b = Titik { x: 3.0, y: 4.0 };
+    println!("jarak: {}", a.jarak_ke(&b));
+}
+```
+
+Parameter pertama bernama `self` menentukan bahwa `jarak_ke` adalah metode. Saat dipanggil dengan `a.jarak_ke(&b)`, Rust mengisi `self` dengan referensi ke `a`. Karena memakai `&self`, metode tidak dapat mengubah field dan instance tetap dapat dipakai setelah pemanggilan.
+
+## &mut self: Mengubah Data
+
+Metode yang perlu mengubah field memakai `&mut self`. Instance harus dideklarasikan sebagai `mut` agar metode tersebut dapat dipanggil.
+
+```rust title="src/main.rs"
+struct Bank { saldo: f64 }
+
+impl Bank {
+    fn new() -> Self {
+        Self { saldo: 0.0 }
+    }
+
+    fn setor(&mut self, jumlah: f64) {
+        self.saldo += jumlah;
+    }
+}
+
+impl Bank {
+    fn tarik(&mut self, jumlah: f64) -> bool {
+        if jumlah <= self.saldo {
+            self.saldo -= jumlah;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn saldo(&self) -> f64 {
+        self.saldo
+    }
+}
+
+fn main() {
+    let mut rekening = Bank::new();
+    rekening.setor(150_000.0);
+    if rekening.tarik(50_000.0) {
+        println!("penarikan berhasil");
+    }
+    println!("saldo akhir: {}", rekening.saldo());
+}
+```
+
+Contoh di atas memakai dua blok `impl` untuk tipe yang sama; Rust menggabungkan keduanya menjadi satu kumpulan metode. Metode `setor` dan `tarik` memakai `&mut self` karena mengubah `saldo`, sedangkan `saldo` memakai `&self` karena hanya membaca. Perhatikan bahwa field dan metode boleh memiliki nama yang sama, karena keduanya berada di ruang nama berbeda.
+
+## self: Mengambil Kepemilikan
+
+Jika parameter pertama ditulis `self` tanpa `&`, metode mengambil kepemilikan (ownership) instance. Setelah pemanggilan, instance tidak dapat dipakai lagi kecuali tipenya `Copy`.
+
+```rust title="src/main.rs"
+struct Laporan { isi: String }
+
+impl Laporan {
+    fn konsumsi(self) -> String {
+        self.isi
+    }
+}
+
+fn main() {
+    let laporan = Laporan { isi: String::from("data bulanan") };
+    let isi = laporan.konsumsi();
+    println!("{}", isi);
+}
+```
+
+Metode `konsumsi` memindahkan `self.isi` keluar dari struct, sehingga `laporan` tidak lagi valid setelah pemanggilan. Pola ini berguna untuk konversi yang memang menghabiskan nilai. Jika instance masih dibutuhkan, gunakan `&self` atau `&mut self`; jika compiler melaporkan nilai yang sudah dipindahkan (use of moved value), periksa apakah metode seharusnya memakai referensi.
+
+## Associated Function dan Self
+
+Associated function tidak memiliki parameter `self` dan dipanggil melalui nama tipe, misalnya `Bank::new()`. Fungsi ini sering dipakai sebagai konstruktor. Di dalam `impl`, kata kunci `Self` merujuk pada tipe yang sedang diimplementasikan.
+
+```rust title="src/main.rs"
+struct Suhu { celsius: f64 }
+
+impl Suhu {
+    fn dari_fahrenheit(f: f64) -> Self {
+        Self {
+            celsius: (f - 32.0) * 5.0 / 9.0,
+        }
+    }
+
+    fn celsius(&self) -> f64 {
+        self.celsius
+    }
+}
+
+fn main() {
+    let suhu = Suhu::dari_fahrenheit(212.0);
+    println!("{} celsius", suhu.celsius());
+}
+```
+
+`Suhu::dari_fahrenheit` tidak dapat dipanggil sebagai `suhu.dari_fahrenheit`, karena tidak ada instance yang menjadi `self`. Penggunaan `Self` membuat kode tetap konsisten jika nama tipe berubah. Associated function juga dapat mengembalikan `Option<Self>` atau `Result<Self, E>` ketika konstruksi bisa gagal.
+
+## Method Chaining dan Builder
+
+Metode dapat mengembalikan `Self` atau `&mut Self` agar pemanggilan berikutnya dapat dirangkai. Pola yang mengembalikan `Self` secara berurutan dikenal sebagai builder pattern (pola pembangun).
+
+```rust title="src/main.rs"
+struct Permintaan { url: String, timeout: u64, retry: u32 }
+
+impl Permintaan {
+    fn baru(url: &str) -> Self {
+        Self {
+            url: url.to_string(),
+            timeout: 30,
+            retry: 0,
+        }
+    }
+
+    fn timeout(mut self, detik: u64) -> Self {
+        self.timeout = detik;
+        self
+    }
+
+    fn retry(mut self, jumlah: u32) -> Self {
+        self.retry = jumlah;
+        self
+    }
+}
+
+fn main() {
+    let req = Permintaan::baru("https://example.com")
+        .timeout(10)
+        .retry(3);
+    println!("{} {} {}", req.url, req.timeout, req.retry);
+}
+```
+
+Setiap metode builder menerima `mut self`, mengubah satu field, lalu mengembalikan `self`. Karena kepemilikan berpindah dan kembali, nilai antara tidak dapat dipakai di luar rantai. Alternatifnya, metode dapat mengembalikan `&mut Self` untuk mengubah instance yang sama tanpa memindahkannya.
+
+## Batasan: Orphan Rule
+
+Anda hanya boleh menulis blok `impl` inheren untuk tipe yang didefinisikan di crate Anda sendiri. Aturan ini disebut orphan rule (aturan yatim) dan mencegah dua crate menambahkan metode yang bertabrakan pada tipe yang sama.
+
+Untuk tipe dari crate lain, Anda tetap dapat mengimplementasikan trait milik crate Anda sendiri. Sebagai contoh, Anda dapat membuat trait `Ringkasan` lalu mengimplementasikannya untuk `String`. Implementasi trait dibahas di halaman [Traits](/docs/generics-traits/traits), sedangkan generik dan batasan trait dibahas di [Generics & Traits](/docs/generics-traits).
+
+## Ringkasan
+
+- Blok `impl` menambahkan metode dan associated function pada sebuah tipe.
+- `&self` membaca data, `&mut self` mengubah data, dan `self` mengambil kepemilikan.
+- Associated function seperti `Bank::new()` dipanggil melalui nama tipe dan sering menjadi konstruktor.
+- `Self` merujuk pada tipe di dalam blok `impl`; method chaining memanfaatkan kembalian `Self` atau `&mut Self`.
+
+## Latihan
+
+1. Buat struct `PersegiPanjang` dengan metode `luas(&self)` dan `keliling(&self)`.
+2. Tambahkan metode `setor` dan `tarik` pada struct `Bank`, lalu buat versi yang mengembalikan `&mut Self` agar dapat dirangkai.
+3. Buat builder `Pendaftaran` dengan associated function `baru`, lalu metode `email` dan `aktif` yang mengembalikan `Self`.

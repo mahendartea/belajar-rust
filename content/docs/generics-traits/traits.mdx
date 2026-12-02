@@ -1,0 +1,180 @@
+---
+title: "Trait: Kontrak Perilaku"
+description: "Mendefinisikan kontrak perilaku yang dapat diimplementasikan banyak tipe data"
+icon: "Puzzle"
+---
+
+Trait mendeskripsikan perilaku yang dimiliki sebuah tipe, tanpa menentukan bagaimana perilaku itu diwujudkan. Anda dapat memandangnya sebagai kontrak: siapa pun yang mengimplementasikan trait wajib menyediakan method yang dijanjikan. Trait menjadi fondasi banyak fitur Rust, mulai dari pencetakan nilai hingga operator aritmetika.
+
+## Mendefinisikan trait dan implementasinya
+
+Deklarasi trait memuat tanda tangan method, yaitu nama, parameter, dan tipe kembalian. Contoh berikut mendefinisikan trait `Ringkasan` dengan satu method wajib dan satu method default.
+
+```rust title="src/main.rs"
+trait Ringkasan {
+    fn ringkas(&self) -> String;
+
+    fn panjang_ringkasan(&self) -> usize {
+        self.ringkas().len()
+    }
+}
+
+struct Artikel {
+    judul: String,
+    penulis: String,
+}
+
+struct Video {
+    judul: String,
+    durasi_menit: u32,
+}
+
+impl Ringkasan for Artikel {
+    fn ringkas(&self) -> String {
+        format!("{} oleh {}", self.judul, self.penulis)
+    }
+}
+
+impl Ringkasan for Video {
+    fn ringkas(&self) -> String {
+        format!("{} ({} menit)", self.judul, self.durasi_menit)
+    }
+}
+
+fn main() {
+    let artikel = Artikel {
+        judul: String::from("Belajar Rust"),
+        penulis: String::from("Rina"),
+    };
+    let video = Video {
+        judul: String::from("Trait Object"),
+        durasi_menit: 12,
+    };
+    println!("{}", artikel.ringkas());
+    println!("{}", video.ringkas());
+    println!("{} karakter", artikel.panjang_ringkasan());
+}
+```
+
+```text
+Belajar Rust oleh Rina
+Trait Object (12 menit)
+22 karakter
+```
+
+Blok `impl Ringkasan for Artikel` berarti "Artikel memenuhi kontrak Ringkasan". Rust menolak program jika ada method wajib yang belum ditulis. Method `ringkas` meminjam `self` karena hanya membaca data, bukan mengonsumsinya.
+
+<Callout type="info" title="Trait harus berada dalam scope">
+Agar method trait dapat dipanggil, trait tersebut harus diimpor ke scope. Jika `Ringkasan` didefinisikan di modul lain, tulis `use` yang sesuai. Tanpa itu, kompilator mengeluh bahwa method tidak ditemukan, padahal implementasinya ada.
+</Callout>
+
+## Metode default
+
+Metode default (default method) adalah implementasi bawaan di dalam trait. Tipe yang mengimplementasikan trait dapat memakainya langsung atau menimpanya. Pada contoh di atas, `panjang_ringkasan` memanggil `ringkas` yang belum diketahui isinya saat trait dideklarasikan; implementasi konkretlah yang melengkapinya. Pola ini mengurangi duplikasi sekaligus menjaga konsistensi perilaku.
+
+## Trait bound dan impl Trait
+
+Fungsi generik dapat dibatasi dengan ikatan trait (trait bound). Ada dua cara menuliskannya: di dalam kurung sudut seperti `fn cetak<T: Ringkasan>(item: &T)`, atau dengan `impl Trait` seperti `fn cetak(item: &impl Ringkasan)`. Keduanya menerima tipe apa pun yang memenuhi kontrak dan menghasilkan perilaku yang sama. `impl Trait` lebih ringkas untuk satu parameter, sedangkan sintaks kurung sudut lebih jelas ketika tipe yang sama muncul di beberapa posisi. `impl Trait` juga dapat dipakai sebagai tipe kembalian untuk menyembunyikan tipe konkret.
+
+## Derive dan tipe terkait
+
+Banyak trait standar dapat diturunkan otomatis dengan atribut `derive`. Ini cocok untuk perilaku yang memang mengikuti struktur data, seperti membandingkan seluruh field atau mencetak representasi debug.
+
+```rust title="src/main.rs"
+#[derive(Debug, Clone, PartialEq)]
+struct Versi {
+    mayor: u32,
+    minor: u32,
+}
+
+fn main() {
+    let a = Versi { mayor: 1, minor: 2 };
+    let b = a.clone();
+    println!("{:?}", a);
+    println!("sama? {}", a == b);
+}
+```
+
+```text
+Versi { mayor: 1, minor: 2 }
+sama? true
+```
+
+Trait juga dapat memiliki tipe terkait (associated type), yaitu tipe yang ditentukan oleh implementator. Berbeda dari parameter generik, tipe terkait hanya punya satu pilihan untuk setiap tipe yang mengimplementasikannya. Trait `Iterator` memakai pola ini secara luas.
+
+```rust title="src/main.rs"
+struct Hitung {
+    batas: u32,
+    sekarang: u32,
+}
+
+impl Iterator for Hitung {
+    type Item = u32;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.sekarang < self.batas {
+            self.sekarang += 1;
+            Some(self.sekarang)
+        } else {
+            None
+        }
+    }
+}
+
+fn main() {
+    let total: u32 = Hitung { batas: 4, sekarang: 0 }.sum();
+    println!("{}", total);
+}
+```
+
+```text
+10
+```
+
+Baris `type Item = u32` menetapkan bahwa iterator ini menghasilkan bilangan bulat. Pemanggil tidak perlu menulis tipe item secara eksplisit karena kompilator menyimpulkannya dari implementasi. Pembahasan lebih dalam tersedia di [Iterator](/docs/stdlib/iterator).
+
+## Koherensi dan implementasi menyeluruh
+
+Rust memiliki aturan koherensi (coherence) yang memastikan satu tipe tidak memiliki dua implementasi trait yang bertabrakan. Karena itu, Anda hanya boleh mengimplementasikan trait jika trait atau tipe tersebut berasal dari crate Anda. Aturan ini sering disebut orphan rule.
+
+Implementasi menyeluruh (blanket implementation) menerapkan trait untuk semua tipe yang memenuhi syarat tertentu. Contoh berikut memberi method `sebut` kepada setiap tipe yang dapat ditampilkan.
+
+```rust title="src/main.rs"
+use std::fmt::Display;
+trait Sebut {
+    fn sebut(&self) -> String;
+}
+
+impl<T: Display> Sebut for T {
+    fn sebut(&self) -> String {
+        format!("nilai: {}", self)
+    }
+}
+
+fn main() {
+    let angka = 42;
+    let teks = "halo";
+    println!("{}", angka.sebut());
+    println!("{}", teks.sebut());
+}
+```
+
+```text
+nilai: 42
+nilai: halo
+```
+
+Trait standar untuk operator bekerja dengan mekanisme yang sama. `Add` menentukan perilaku tanda `+`; Anda dapat mengimplementasikannya untuk tipe sendiri dengan menetapkan `type Output` dan menulis method `add`.
+
+## Ringkasan
+
+- Trait adalah kontrak berisi tanda tangan method, dan implementasinya menghubungkan kontrak itu dengan tipe konkret.
+- Method default mengurangi duplikasi, sedangkan fungsi generik dibatasi dengan trait bound atau `impl Trait`.
+- `derive` menghasilkan implementasi standar otomatis, dan tipe terkait menentukan satu tipe keluaran.
+- Aturan koherensi mencegah implementasi ganda, sementara blanket implementation memperluas trait ke banyak tipe sekaligus.
+
+## Latihan
+
+1. Tambahkan trait `Ringkasan` untuk tipe `Podcast` dengan field `judul` dan `jumlah_episode`, lalu cetak ringkasannya lewat fungsi generik.
+2. Buat trait `Hewan` dengan method `suara`, beri method default `perkenalan`, lalu implementasikan pada dua struct berbeda.
+3. Implementasikan trait `Add` untuk struct `Suhu` yang membungkus `f64`, sehingga dua nilai suhu dapat dijumlahkan dengan tanda `+`.

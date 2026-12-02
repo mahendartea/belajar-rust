@@ -1,0 +1,10 @@
+{
+  "title": "Generics & Trait",
+  "icon": "Layers",
+  "pages": [
+    "index",
+    "generics",
+    "traits",
+    "trait-objects"
+  ]
+}

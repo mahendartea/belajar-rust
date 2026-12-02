@@ -1,0 +1,178 @@
+---
+title: "Struct: Tipe Data Buatan Sendiri"
+description: "Membuat dan memakai struct untuk mengelompokkan data yang saling berhubungan"
+icon: "Boxes"
+---
+
+Struct adalah cara mendefinisikan tipe data sendiri dengan menggabungkan beberapa nilai yang saling berhubungan. Setelah didefinisikan, struct dapat dipakai seperti tipe bawaan Rust: disimpan dalam variabel, dilewatkan ke fungsi, dan dikembalikan dari fungsi.
+
+## Mendefinisikan Struct Bernama
+
+Struct bernama (named struct) memiliki field yang masing-masing punya nama dan tipe. Perhatikan contoh berikut.
+
+```rust title="src/main.rs"
+struct Mahasiswa {
+    nama: String,
+    nim: String,
+    ipk: f64,
+}
+
+fn main() {
+    let mhs = Mahasiswa {
+        nama: String::from("Sari"),
+        nim: String::from("2210512034"),
+        ipk: 3.72,
+    };
+
+    println!("{} ({})", mhs.nama, mhs.nim);
+    println!("IPK: {}", mhs.ipk);
+}
+```
+
+```text
+Sari (2210512034)
+IPK: 3.72
+```
+
+Definisi `struct` hanya menjelaskan bentuk data; tidak ada nilai yang dibuat sampai Anda menulis instance. Urutan field saat membuat instance tidak harus sama dengan urutan pada definisi, dan setiap field diakses dengan titik seperti `mhs.nama`.
+
+## Shorthand dan Update Syntax
+
+Jika nama variabel sama dengan nama field, gunakan field init shorthand (singkatan inisialisasi field). Nilai yang tidak ditulis dapat diambil dari instance lain dengan update syntax `..lama`.
+
+```rust title="src/main.rs"
+#[derive(Clone, Debug)]
+struct Mahasiswa {
+    nama: String,
+    nim: String,
+    ipk: f64,
+}
+
+fn main() {
+    let nama = String::from("Budi");
+    let nim = String::from("2210512088");
+    let mhs = Mahasiswa { nama, nim, ipk: 3.45 };
+
+    let baru = Mahasiswa {
+        nama: String::from("Budi Santoso"),
+        ..mhs.clone()
+    };
+
+    println!("{:?}", baru);
+}
+```
+
+```text
+Mahasiswa { nama: "Budi Santoso", nim: "2210512088", ipk: 3.45 }
+```
+
+Tanpa `clone`, field `String` yang tersisa akan dipindahkan dari `mhs`, sehingga nilai lama tidak lagi utuh. Kepemilikan (ownership) menentukan apakah instance lama masih boleh dipakai setelah update syntax.
+
+## Struct Bersarang dan Parameter
+
+Field sebuah struct boleh bertipe struct lain. Struct juga dapat menjadi parameter dan nilai kembali; perhatikan apakah fungsi mengambil kepemilikan atau meminjam.
+
+```rust title="src/main.rs"
+struct Alamat {
+    kota: String,
+    kode_pos: String,
+}
+
+struct Mahasiswa {
+    nama: String,
+    alamat: Alamat,
+}
+
+fn pindah(alamat: Alamat, kota: &str) -> Alamat {
+    Alamat {
+        kota: String::from(kota),
+        ..alamat
+    }
+}
+
+fn main() {
+    let mhs = Mahasiswa {
+        nama: String::from("Dewi"),
+        alamat: Alamat {
+            kota: String::from("Bandung"),
+            kode_pos: String::from("40123"),
+        },
+    };
+
+    println!("{} tinggal di {}", mhs.nama, mhs.alamat.kota);
+
+    let baru = pindah(mhs.alamat, "Jakarta");
+    println!("kota baru: {}", baru.kota);
+}
+```
+
+Akses field bersarang dilakukan berantai dengan titik, misalnya `mhs.alamat.kota`. Fungsi `pindah` mengambil kepemilikan `alamat` lalu mengembalikan instance baru; jika hanya perlu membaca, pinjam dengan referensi seperti `&Alamat`. Metode terkait dibahas di halaman [Metode & Associated Function](/docs/struktur-data/metode).
+
+## Struct Tuple dan Unit Struct
+
+Struct tuple (tuple struct) memberi nama pada tipe, tetapi field-nya diakses dengan indeks. Bentuk ini cocok untuk pembungkus nilai yang maknanya dijelaskan oleh nama tipe.
+
+```rust title="src/main.rs"
+struct Titik(f64, f64);
+struct Rentang(i32, i32);
+
+fn main() {
+    let asal = Titik(0.0, 0.0);
+    let batas = Rentang(1, 10);
+
+    println!("asal: ({}, {})", asal.0, asal.1);
+    println!("batas: {} sampai {}", batas.0, batas.1);
+}
+```
+
+Selain dua bentuk itu, Rust mengenal unit struct, yaitu struct tanpa field, misalnya `struct Penanda;`. Unit struct berguna ketika Anda hanya membutuhkan sebuah tipe sebagai penanda, tanpa data tambahan.
+
+## Derive, Debug, dan Tempat Penyimpanan
+
+Rust dapat menurunkan (derive) implementasi trait umum secara otomatis. Empat trait yang paling sering dipakai untuk struct adalah `Debug`, `Clone`, `Copy`, dan `PartialEq`.
+
+```rust title="src/main.rs"
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Titik {
+    x: f64,
+    y: f64,
+}
+
+fn main() {
+    let a = Titik { x: 1.5, y: 2.5 };
+    let b = a;
+
+    println!("{:?}", a);
+    println!("{:#?}", b);
+    println!("sama: {}", a == b);
+}
+```
+
+```text
+Titik { x: 1.5, y: 2.5 }
+Titik {
+    x: 1.5,
+    y: 2.5,
+}
+sama: true
+```
+
+`Debug` mencetak satu baris, sedangkan format debug rapi mencetak dengan indentasi. `Clone` memungkinkan penyalinan eksplisit melalui `.clone()`, sedangkan `Copy` membuat penyalinan otomatis saat nilai diberikan ke variabel lain. Syarat `Copy` adalah semua field juga `Copy`; `String` tidak memenuhi syarat itu.
+
+<Callout type="info" title="Stack dan heap">
+Struct itu sendiri biasanya disimpan di stack, sedangkan data milik field seperti `String` atau `Vec` berada di heap. Struct tidak memindahkan seluruh isinya ke heap hanya karena salah satu field memakai heap.
+</Callout>
+
+## Ringkasan
+
+- Struct bernama memberi nama pada setiap field, sedangkan struct tuple memakai indeks.
+- Field init shorthand mempersingkat penulisan ketika nama variabel sama dengan nama field.
+- Update syntax `..lama` mengisi field yang tidak ditulis dari instance lain.
+- `#[derive(Debug, Clone, Copy, PartialEq)]` menghasilkan implementasi trait umum secara otomatis.
+- Metode pada struct dibahas terpisah di halaman [Metode & Associated Function](/docs/struktur-data/metode).
+
+## Latihan
+
+1. Buat struct `Buku` dengan field `judul`, `penulis`, dan `tahun`, lalu cetak datanya dengan format debug rapi.
+2. Buat struct `PersegiPanjang` berisi `lebar` dan `tinggi`, lalu tulis fungsi yang menerima referensi dan mengembalikan luas.
+3. Buat struct tuple `Suhu(f64)` dan struct bersarang `Stasiun` yang berisi nama serta `Suhu`, kemudian tampilkan keduanya.

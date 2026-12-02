@@ -1,0 +1,180 @@
+---
+title: Pattern Matching
+description: Mencocokkan nilai dengan pola secara lengkap, aman, dan mudah dibaca
+icon: GitBranch
+---
+
+Pencocokan pola (pattern matching) adalah cara membaca dan memecah nilai berdasarkan bentuknya. Dengan `match`, compiler memastikan setiap kemungkinan sudah ditangani, sehingga banyak kesalahan logika tertangkap saat kompilasi. Halaman ini membahas pola dasar sampai `if let` dan `let else`.
+
+## match Wajib Menangani Semua Kasus
+
+Setiap cabang `match` terdiri atas pola dan ekspresi yang dijalankan jika pola cocok. Pola harus mencakup seluruh nilai yang mungkin.
+
+```rust title="src/main.rs"
+enum Status { Aktif, Nonaktif }
+
+fn main() {
+    let status = Status::Aktif;
+    match status {
+        Status::Aktif => println!("aktif"),
+    }
+}
+```
+
+```text
+error[E0004]: non-exhaustive patterns: `Status::Nonaktif` not covered
+```
+
+Compiler menolak program karena varian `Nonaktif` tidak memiliki cabang. Tambahkan cabang yang hilang, atau gunakan `_` sebagai pola penangkap semua nilai yang belum ditangani.
+
+```rust title="src/main.rs"
+enum Status { Aktif, Nonaktif }
+
+fn main() {
+    let status = Status::Nonaktif;
+    match status {
+        Status::Aktif => println!("aktif"),
+        Status::Nonaktif => println!("nonaktif"),
+    }
+}
+```
+
+## Literal, Range, Alternatif, dan Guard
+
+Pola dapat berupa literal, rentang inklusif seperti `1..=9`, alternatif dengan `|`, atau binding dengan `@`. Guard `if` menambahkan syarat pada sebuah cabang.
+
+```rust title="src/main.rs"
+fn keterangan(n: i32) -> String {
+    match n {
+        0 => String::from("nol"),
+        x @ 1..=9 => format!("satuan: {}", x),
+        10 | 20 | 30 => format!("kelipatan sepuluh: {}", n),
+        11..=99 => format!("puluhan: {}", n),
+        x if x < 0 => format!("negatif: {}", x),
+        x => format!("besar: {}", x),
+    }
+}
+
+fn main() {
+    println!("{}", keterangan(0));
+    println!("{}", keterangan(42));
+    println!("{}", keterangan(-3));
+}
+```
+
+Urutan cabang penting. Pola `x @ 1..=9` mengikat nilai yang cocok ke `x` sekaligus memeriksa rentang. Guard `x if x < 0` hanya dipilih jika syaratnya benar; jika tidak, pencocokan berlanjut. Cabang terakhir `x` menangkap semua sisa nilai.
+
+## Destructuring dan Referensi
+
+Pola dapat membongkar (destructure) tuple, struct, dan enum bersarang sekaligus. Anda juga dapat mencocokkan referensi dengan `&` atau memakai `ref` untuk menghasilkan binding berupa referensi.
+
+```rust title="src/main.rs"
+struct Titik { x: i32, y: i32 }
+
+enum Bentuk {
+    Lingkaran { pusat: Titik, jari: i32 },
+    Persegi(Titik, Titik),
+}
+
+fn main() {
+    let titik = Titik { x: 3, y: 4 };
+    let bentuk = Bentuk::Lingkaran {
+        pusat: Titik { x: 0, y: 0 },
+        jari: 5,
+    };
+
+    match titik {
+        Titik { x: 0, y: 0 } => println!("titik asal"),
+        Titik { x, y } => println!("titik {}, {}", x, y),
+    }
+
+    match &bentuk {
+        Bentuk::Lingkaran { pusat, jari } => {
+            println!("pusat {},{} jari {}", pusat.x, pusat.y, jari);
+        }
+        Bentuk::Persegi(a, b) => println!("persegi {},{} dan {}", a.x, a.y, b.x),
+    }
+}
+```
+
+Karena `bentuk` dicocokkan melalui `&bentuk`, field `pusat` dan `jari` otomatis menjadi referensi. Alternatifnya, pola `Some(ref s)` membuat binding `s` bertipe referensi saat nilai dicocokkan berdasarkan nilai.
+
+## if let, while let, dan let else
+
+Ketika hanya satu kasus yang menarik, `match` terasa berlebihan. `if let` menangani satu pola, `while let` mengulang selama pola masih cocok, dan `let else` keluar lebih awal jika pola tidak cocok.
+
+```rust title="src/main.rs"
+fn bagi(a: i32, b: i32) -> Option<i32> {
+    if b == 0 { None } else { Some(a / b) }
+}
+
+fn nama_depan(nama: Option<&str>) -> &str {
+    let Some(teks) = nama else {
+        return "tanpa nama";
+    };
+    teks.split_whitespace().next().unwrap_or(teks)
+}
+
+fn main() {
+    if let Some(hasil) = bagi(10, 2) {
+        println!("hasil: {}", hasil);
+    }
+    let mut tumpukan = vec![1, 2, 3];
+    while let Some(atas) = tumpukan.pop() {
+        println!("ambil {}", atas);
+    }
+    println!("{}", nama_depan(Some("Sari Putri")));
+    println!("{}", nama_depan(None));
+}
+```
+
+`if let` tidak mengharuskan cabang `else`, tetapi Anda kehilangan jaminan kelengkapan dari `match`. `while let` cocok untuk mengosongkan koleksi satu per satu. `let else` (Rust 2021) memakai blok `else` yang wajib mengalihkan kendali, misalnya dengan `return`, `break`, atau `panic!`. Gunakan `match` ketika semua kemungkinan perlu ditangani, dan `if let` ketika hanya satu kasus yang relevan.
+
+## Studi Kasus: Command Handler
+
+Pola sering dipakai untuk mengurai masukan teks menjadi perintah bertipe jelas. Perhatikan bagaimana `Option` dan `match` bekerja bersama.
+
+```rust title="src/main.rs"
+enum Perintah { Halo(String), Tambah(i32, i32), Keluar }
+
+fn parse(baris: &str) -> Option<Perintah> {
+    let mut bagian = baris.split_whitespace();
+    match bagian.next()? {
+        "halo" => Some(Perintah::Halo(bagian.next()?.to_string())),
+        "tambah" => {
+            let a = bagian.next()?.parse().ok()?;
+            let b = bagian.next()?.parse().ok()?;
+            Some(Perintah::Tambah(a, b))
+        }
+        "keluar" => Some(Perintah::Keluar),
+        _ => None,
+    }
+}
+
+fn main() {
+    for baris in ["halo Sari", "tambah 4 9", "keluar"] {
+        match parse(baris) {
+            Some(Perintah::Halo(nama)) => println!("halo, {}", nama),
+            Some(Perintah::Tambah(a, b)) => println!("{} + {} = {}", a, b, a + b),
+            Some(Perintah::Keluar) => println!("sampai jumpa"),
+            None => println!("perintah tidak dikenal: {}", baris),
+        }
+    }
+}
+```
+
+Fungsi `parse` mengembalikan `Option<Perintah>`; operator `?` langsung mengembalikan `None` jika token tidak tersedia atau angka gagal diurai. Di `main`, `match` memastikan setiap varian perintah ditangani.
+
+## Ringkasan
+
+- `match` harus lengkap; compiler menolak pola yang belum mencakup semua kemungkinan.
+- Pola mendukung literal, range `..=`, alternatif `|`, binding `@`, dan guard `if`.
+- Struct, tuple, dan enum dapat dibongkar sekaligus, termasuk yang bersarang.
+- `if let` menangani satu kasus, `while let` mengulang, dan `let else` keluar lebih awal.
+- Urutan cabang menentukan pola mana yang dipilih lebih dahulu.
+
+## Latihan
+
+1. Tulis fungsi yang menerima angka `1..=100` dan mengembalikan kategori nilai menggunakan range serta guard.
+2. Buat enum `Bentuk` dan gunakan `match` untuk menghitung luas, lalu tangani kasus tidak valid dengan `Option`.
+3. Ubah studi kasus command handler agar mendukung perintah `kali` yang mengalikan dua bilangan.

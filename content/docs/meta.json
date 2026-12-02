@@ -1,0 +1,16 @@
+{
+  "title": "Belajar Rust",
+  "pages": [
+    "index",
+    "pengenalan",
+    "dasar",
+    "kepemilikan",
+    "struktur-data",
+    "generics-traits",
+    "stdlib",
+    "error-handling",
+    "modul-testing",
+    "lanjutan",
+    "latihan"
+  ]
+}

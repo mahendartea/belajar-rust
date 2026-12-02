@@ -1,0 +1,189 @@
+---
+title: "Macro"
+description: "Menulis macro_rules, memahami fragment specifier, dan mengenal proc macro di Rust"
+icon: "Braces"
+---
+
+Macro adalah cara menulis kode yang menghasilkan kode lain. Ia memungkinkan Anda mengurangi pengulangan, membuat sintaks khusus, atau menghasilkan implementasi berdasarkan daftar tipe. Anda telah memakai macro sejak awal, misalnya `println!`, `vec!`, dan `#[derive(Debug)]`. Halaman ini membahas cara kerjanya, jenis-jenisnya, dan kapan sebaiknya Anda tidak membuatnya sendiri.
+
+## Perbedaan Macro dan Fungsi
+
+Fungsi menerima nilai dan berjalan saat program dieksekusi. Macro menerima token (potongan kode) dan diekspansi saat kompilasi, sebelum program dijalankan.
+
+Perbedaan penting lainnya:
+
+- Macro dapat menerima jumlah argumen yang bervariasi, sedangkan fungsi memiliki parameter tetap.
+- Macro dapat menghasilkan kode yang tidak mungkin ditulis sebagai pemanggilan fungsi, seperti implementasi trait atau definisi struct.
+- Macro tidak memiliki tipe parameter; ia bekerja pada pola token.
+
+Karena ekspansi terjadi saat kompilasi, tidak ada biaya runtime tambahan. Namun kesalahan pada macro dapat menghasilkan pesan compiler yang lebih sulit dibaca.
+
+## Jenis Macro di Rust
+
+Ada tiga jenis macro yang perlu Anda kenali:
+
+1. Function-like macro, dipanggil seperti fungsi: `nama!(...)`.
+2. Derive macro, dipakai melalui atribut: `#[derive(Nama)]`.
+3. Attribute macro, mengubah item yang ditempelinya: `#[nama]`.
+
+Dua jenis terakhir adalah procedural macro (proc macro) dan ditulis dalam crate khusus. `macro_rules!` termasuk jenis pertama dan merupakan cara paling sederhana untuk memulai.
+
+## macro_rules! dengan Pola dan Ekspansi
+
+`macro_rules!` mencocokkan token dengan pola, lalu menggantinya dengan ekspansi. Setiap aturan dipisahkan titik koma dan diakhiri koma.
+
+```rust title="src/main.rs"
+macro_rules! sapa {
+    ($nama:expr) => {
+        println!("Halo, {}", $nama);
+    };
+}
+
+fn main() {
+    sapa!("Rust");
+    sapa!(42);
+}
+```
+
+`$nama` adalah variabel yang menangkap token sesuai fragment specifier `expr`. Ekspansi memakai `$nama` untuk menyisipkan kembali token tersebut.
+
+Anda dapat menambahkan beberapa aturan untuk menangani bentuk pemanggilan berbeda. Setiap aturan dicoba berurutan sampai ada pola yang cocok, dan aturan yang lebih spesifik sebaiknya diletakkan lebih awal.
+
+## Repetisi dengan $( ... ),*
+
+Simbol `$()` menandai bagian yang boleh diulang, dan pemisah setelahnya menentukan cara pemisahan. Pola `$( ... ),*` berarti nol atau lebih item dipisahkan koma.
+
+```rust title="src/main.rs"
+macro_rules! jumlahkan {
+    ($($nilai:expr),*) => {{
+        let mut total = 0;
+        $(
+            total += $nilai;
+        )*
+        total
+    }};
+}
+
+fn main() {
+    println!("{}", jumlahkan!(1, 2, 3, 4));
+}
+```
+
+Perhatikan kurung kurawal ganda pada ekspansi. Kurung luar membentuk blok ekspresi macro, sedangkan kurung dalam membentuk blok kode yang mengembalikan nilai.
+
+Varian `$( ... ),+` menuntut minimal satu item, dan `$( ... ),* $(,)?` mengizinkan koma di akhir.
+
+## Fragment Specifier
+
+Fragment specifier menentukan jenis token yang ditangkap. Beberapa yang paling sering dipakai:
+
+- `expr` untuk ekspresi, misalnya `1 + 2`.
+- `ident` untuk identifier, misalnya nama variabel atau fungsi.
+- `ty` untuk tipe, misalnya `Vec<i32>`.
+- `tt` untuk satu token tree, misalnya satu grup tanda kurung.
+- `pat` untuk pola, misalnya `Some(x)`.
+
+Berikut contoh yang memakai `ident` dan `ty` untuk menghasilkan fungsi:
+
+```rust title="src/main.rs"
+macro_rules! buat_fungsi {
+    ($nama:ident, $tipe:ty) => {
+        fn $nama() -> $tipe {
+            Default::default()
+        }
+    };
+}
+
+buat_fungsi!(jumlah, i32);
+buat_fungsi!(label, String);
+
+fn main() {
+    println!("{}", jumlah());
+    println!("{:?}", label());
+}
+```
+
+Pemilihan specifier memengaruhi bagaimana token diurai. Gunakan `tt` ketika Anda ingin menangkap sesuatu secara generik tanpa mengikatnya ke tipe tertentu.
+
+## Contoh: macro_rules! vektor Mirip vec!
+
+Berikut implementasi sederhana yang meniru `vec!` untuk daftar elemen.
+
+```rust title="src/main.rs"
+macro_rules! vektor {
+    () => {
+        Vec::new()
+    };
+    ($($elemen:expr),+ $(,)?) => {{
+        let mut hasil = Vec::new();
+        $(
+            hasil.push($elemen);
+        )+
+        hasil
+    }};
+}
+
+fn main() {
+    let kosong: Vec<i32> = vektor![];
+    let angka = vektor![1, 2, 3,];
+    let nama = vektor!["ani", "budi"];
+
+    println!("{:?} {:?} {:?}", kosong, angka, nama);
+}
+```
+
+Aturan pertama menangani pemanggilan tanpa argumen. Aturan kedua menangani satu atau lebih ekspresi, termasuk koma di akhir berkat `$(,)?`.
+
+## Hygiene
+
+Macro `macro_rules!` bersifat hygienic (higienis) terhadap variabel lokal. Variabel yang dibuat di dalam ekspansi macro tidak bentrok dengan variabel bernama sama di kode pemanggil.
+
+```rust title="src/main.rs"
+macro_rules! buat_nilai {
+    () => {{
+        let nilai = 10;
+        nilai
+    }};
+}
+
+fn main() {
+    let nilai = 5;
+    let hasil = buat_nilai!();
+    println!("{} {}", nilai, hasil);
+}
+```
+
+Namun hygiene tidak berlaku untuk nama item seperti fungsi atau struct. Jika macro membuat item dengan nama tetap, item itu dapat bertabrakan dengan kode lain.
+
+## Derive dan Proc Macro
+
+`#[derive(...)]` adalah derive macro. Ketika Anda menulis `#[derive(Debug)]`, compiler memanggil proc macro yang membaca definisi struct dan menghasilkan implementasi trait `Debug`. Hasilnya setara dengan kode yang Anda tulis manual, tetapi tidak perlu diulang untuk setiap tipe.
+
+Derive macro biasanya ditulis di crate terpisah dengan tipe `proc-macro` di `Cargo.toml`. Di dalamnya, crate seperti `syn` mengurai token menjadi AST, dan `quote` menghasilkan token baru. Attribute macro bekerja serupa, tetapi dapat mengubah item yang ditempelinya, misalnya menambahkan method atau mengubah signature.
+
+## Kapan Sebaiknya Tidak Membuat Macro
+
+Macro menambah beban perawatan. Pesan error menjadi kurang ramah, dokumentasi lebih sulit ditulis, dan pembaca harus memahami pola token.
+
+Pertimbangkan alternatif berikut sebelum membuat macro:
+
+- Gunakan fungsi biasa bila hanya perlu mengurangi pengulangan logika.
+- Gunakan generic dan trait bila perbedaannya hanya pada tipe.
+- Gunakan `macro_rules!` lokal hanya untuk pola yang benar-benar berulang.
+- Pilih proc macro hanya bila Anda perlu menghasilkan item atau membaca atribut.
+
+Untuk sebagian besar proyek aplikasi, `macro_rules!` sederhana sudah cukup, dan sering kali tidak diperlukan sama sekali.
+
+## Ringkasan
+
+- Macro bekerja pada token dan diekspansi saat kompilasi, bukan saat runtime.
+- Rust memiliki function-like, derive, dan attribute macro.
+- `macro_rules!` mencocokkan pola dan mendukung repetisi melalui `$( ... )`.
+- Fragment specifier seperti `expr`, `ident`, `ty`, `tt`, dan `pat` menentukan jenis token.
+- Buat macro hanya ketika fungsi, generic, atau trait tidak cukup.
+
+## Latihan
+
+1. Tulis `macro_rules!` yang menerima sejumlah angka dan mengembalikan nilai terbesar menggunakan perulangan ekspansi.
+2. Buat macro `buat_struct!` yang menerima nama struct dan daftar field bertipe, lalu menghasilkan definisi struct tersebut.
+3. Ubah contoh `vektor!` agar juga mendukung bentuk `vektor![nilai; 5]` seperti `vec!`.

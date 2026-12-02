@@ -1,0 +1,11 @@
+{
+  "title": "Kepemilikan & Referensi",
+  "icon": "KeyRound",
+  "pages": [
+    "index",
+    "ownership",
+    "borrowing",
+    "lifetimes",
+    "slices"
+  ]
+}

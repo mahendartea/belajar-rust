@@ -1,0 +1,160 @@
+---
+title: Nilai, Variabel & Tipe Data
+description: Memahami let, mutabilitas, shadowing, konstanta, tipe skalar, dan konversi angka di Rust
+icon: Variable
+---
+
+Setiap program bekerja dengan nilai, dan nilai disimpan di variabel agar dapat dipakai berulang. Rust menerapkan aturan ketat tentang mutabilitas (mutability) dan tipe, sehingga banyak kesalahan tertangkap saat kompilasi.
+
+Halaman ini membahas cara membuat variabel, membedakan variabel tetap dan yang dapat diubah, serta mengenal tipe data skalar yang paling sering dipakai.
+
+## Variabel dan Mutabilitas
+
+Variabel dibuat dengan `let`. Secara bawaan (default), nilainya tidak dapat diubah (immutable), sehingga kompilator menolak penugasan ulang.
+
+```rust title="src/main.rs"
+fn main() {
+    let x = 5;
+    println!("x = {x}");
+
+    // x = 6; // gagal dikompilasi
+
+    let mut suhu = 20;
+    println!("suhu awal = {suhu}");
+
+    suhu = 24;
+    println!("suhu = {suhu}");
+}
+```
+
+```text
+x = 5
+suhu awal = 20
+suhu = 24
+```
+
+Tambahkan `mut` hanya ketika nilai memang perlu berubah. Dengan begitu kompilator dapat menjaga nilai lain tetap konstan sepanjang program.
+
+## Shadowing
+
+Deklarasi ulang nama yang sama dengan `let` disebut shadowing. Variabel baru menutupi variabel lama dan boleh memiliki tipe berbeda.
+
+```rust title="src/main.rs"
+fn main() {
+    let panjang = "42";
+    let panjang: i32 = panjang.parse().expect("bukan angka");
+
+    println!("panjang + 1 = {}", panjang + 1);
+}
+```
+
+```text
+panjang + 1 = 43
+```
+
+Shadowing berbeda dengan mutasi. Mutasi mengubah isi variabel yang sama sehingga tipenya tetap, sedangkan shadowing membuat variabel baru.
+
+<Callout type="info" title="Kapan memakai shadowing">
+Gunakan shadowing ketika nilai diproses bertahap, misalnya dari teks menjadi angka. Gunakan `mut` ketika satu nilai berubah sepanjang waktu.
+</Callout>
+
+## Konstanta dan Nilai Statis
+
+`const` mendeklarasikan konstanta yang nilainya diketahui saat kompilasi dan tipenya wajib ditulis.
+
+```rust title="src/main.rs"
+const DENDA_PER_HARI: u32 = 2_000;
+
+fn main() {
+    let hari_terlambat = 5;
+    println!("denda = Rp{}", DENDA_PER_HARI * hari_terlambat);
+}
+```
+
+`const` disalin ke setiap tempat pemakaian sehingga alamat memorinya tidak dijamin. Sebaliknya, `static` dialokasikan satu kali dengan alamat tetap selama program berjalan. Untuk sebagian besar kebutuhan, `const` sudah cukup.
+
+## Tipe Skalar, Inferensi, dan Literal
+
+Tipe skalar (scalar) menyimpan satu nilai tunggal:
+
+- Bilangan bulat bertanda: `i8`, `i16`, `i32`, `i64`, `i128`, `isize`.
+- Bilangan bulat tidak bertanda: `u8`, `u16`, `u32`, `u64`, `u128`, `usize`.
+- Bilangan pecahan: `f32` dan `f64`. Boolean dan karakter: `bool` serta `char`.
+
+`usize` mengikuti lebar penunjuk mesin dan sering dipakai sebagai indeks. `char` adalah karakter Unicode 4 byte yang ditulis dengan kutip tunggal.
+
+Rust menyimpulkan (infer) tipe dari cara nilai dipakai. Tanpa petunjuk lain, bilangan bulat dianggap `i32`. Anotasi ditulis setelah nama variabel.
+
+```rust title="src/main.rs"
+fn main() {
+    let jumlah = 10;            // i32
+    let rasio: f64 = 10.0;      // dianotasi
+    let juta = 1_000_000;       // garis bawah sebagai pemisah
+    let biner = 0b1010_1010;    // 170
+    let heks = 0xFF;            // 255
+    let oktal = 0o77;           // 63
+    let kecil = 200u8;          // sufiks tipe
+
+    println!("{jumlah} {rasio} {juta} {biner} {heks} {oktal} {kecil}");
+}
+```
+
+```text
+10 10 1000000 170 255 63 200
+```
+
+Literal juga dapat ditulis dalam basis heksadesimal (`0xFF`) dan oktal (`0o77`).
+
+## Overflow dan Casting
+
+Setiap tipe bulat punya rentang. `u8` menampung 0 sampai 255, sedangkan `i8` menampung -128 sampai 127. Hasil di luar rentang menyebabkan overflow (luapan): panic pada mode debug, dan membungkus (wrapping) pada mode release.
+
+```rust title="src/main.rs"
+fn main() {
+    let nilai: u8 = 250;
+
+    println!("{:?}", nilai.checked_add(10));   // None
+    println!("{}", nilai.wrapping_add(10));     // 4
+    println!("{}", nilai.saturating_add(10));   // 255
+
+    let lebar: i32 = 300;
+    println!("300 as u8 = {}", lebar as u8);    // 44
+}
+```
+
+Operator `as` mengonversi tipe tanpa memeriksa apakah nilai tujuan mampu menampungnya. Nilai 300 menjadi 44 saat dipersempit ke `u8`, dan bagian pecahan dibuang saat `f64` diubah ke `i32`. Gunakan `as` hanya bila rentangnya aman, atau pilih `try_into` bila perlu penanganan kesalahan.
+
+## Contoh: Konversi Suhu
+
+```rust title="src/main.rs"
+fn main() {
+    let celsius: f64 = 25.0;
+
+    let fahrenheit = celsius * 9.0 / 5.0 + 32.0;
+    let kelvin = celsius + 273.15;
+
+    println!("{celsius:.1} C = {fahrenheit:.1} F");
+    println!("{celsius:.1} C = {kelvin:.2} K");
+}
+```
+
+```text
+25.0 C = 77.0 F
+25.0 C = 298.15 K
+```
+
+Perhatikan `9.0 / 5.0` yang menghasilkan `1.8`. Bila ditulis `9 / 5` dengan bilangan bulat, hasilnya `1`.
+
+## Ringkasan
+
+- `let` membuat binding immutable; tambahkan `mut` hanya bila nilai perlu berubah.
+- Shadowing membuat variabel baru dan boleh mengubah tipe; mutasi tidak.
+- `const` dievaluasi saat kompilasi, `static` memiliki alamat memori tetap.
+- Tipe skalar mencakup bilangan bulat, `f32`/`f64`, `bool`, dan `char`.
+- Overflow panic di mode debug dan membungkus di mode release; gunakan metode eksplisit seperti `checked_add`.
+- `as` melakukan konversi tanpa pemeriksaan, jadi pastikan rentang nilainya aman.
+
+## Latihan
+
+1. Simpan berat badan dalam `u8`, lalu hitung penambahan 30 kilogram dengan `checked_add`, `wrapping_add`, dan `saturating_add`. Jelaskan perbedaan hasilnya.
+2. Tulis program yang menyimpan panjang dan lebar persegi panjang sebagai `f64`, lalu tampilkan luas dan kelilingnya dengan dua angka desimal.

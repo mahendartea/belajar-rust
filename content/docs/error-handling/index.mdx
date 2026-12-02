@@ -1,0 +1,41 @@
+---
+title: Penanganan Error
+description: Kapan panik, kapan mengembalikan Result, dan bagaimana merancang tipe error sendiri
+icon: ShieldCheck
+---
+
+Rust membedakan dua jenis kegagalan: bug yang tidak dapat dipulihkan (ditangani dengan panic)
+dan kegagalan yang wajar terjadi (ditangani dengan `Result`). Memilih di antara keduanya adalah
+keputusan desain, bukan sekadar selera.
+
+Modul ini menunjukkan cara membuat pesan error yang berguna, meneruskan error dengan operator
+`?`, dan menyusun tipe error yang mudah dipakai oleh pemanggil library Anda.
+
+## Yang akan Anda pelajari
+
+- Perbedaan `panic!`, `unwrap`, dan `Result` beserta konsekuensinya.
+- Cara kerja operator `?` dan syarat penggunaannya.
+- Mengembalikan `Result` dari `main` dan mengganti tipe error dengan `map_err`.
+- Membuat enum error, mengimplementasikan `Display` dan `std::error::Error`.
+- Menggunakan `thiserror` untuk library dan `anyhow` untuk aplikasi.
+
+<Cards>
+  <Card title="Panic vs Result" href="/docs/error-handling/panic-dan-result">
+    Kegagalan yang tidak dapat dipulihkan, propagasi error, dan operator ?.
+  </Card>
+  <Card title="Tipe Error Sendiri" href="/docs/error-handling/custom-error">
+    Enum error, konversi From, thiserror, dan anyhow.
+  </Card>
+</Cards>
+
+## Prasyarat
+
+<Callout type="warn" title="Jangan pakai unwrap di produksi">
+`unwrap` dan `expect` memiliki tempatnya di prototipe dan pengujian, tetapi jarang tepat untuk
+kode yang menghadapi input pengguna atau jaringan. Modul ini menjelaskan alternatifnya.
+</Callout>
+
+## Setelah modul ini
+
+Anda akan bisa merancang batas error yang jelas antara lapisan aplikasi dan library, lalu
+mengujinya di [modul berikutnya](/docs/modul-testing).

@@ -1,0 +1,41 @@
+---
+title: Modul & Pengujian
+description: Menata proyek Rust yang tumbuh besar dan memastikan perilakunya tetap benar
+icon: TestTube
+---
+
+Kode yang baik bukan hanya kode yang berjalan, tetapi juga kode yang mudah ditemukan,
+diubah, dan dipercaya. Modul ini membahas dua alat untuk mencapai itu: sistem modul Rust dan
+budaya pengujian yang terintegrasi dengan Cargo.
+
+Anda akan belajar memecah program menjadi bagian-bagian kecil dengan batas visibilitas yang
+jelas, lalu menulis pengujian yang menjalankan bagian tersebut secara otomatis.
+
+## Yang akan Anda pelajari
+
+- Menyusun modul, mengatur visibilitas, dan memakai path `crate`, `super`, serta `self`.
+- Memisahkan kode ke beberapa file dan membuat re-export dengan `pub use`.
+- Menulis unit test, integration test, dan doctest.
+- Menjalankan test tertentu dan membaca kegagalannya dengan efektif.
+- Mengenali kapan sebuah workspace diperlukan.
+
+<Cards>
+  <Card title="Modul & Organisasi Kode" href="/docs/modul-testing/modules">
+    Hirarki modul, visibilitas, use, dan struktur file.
+  </Card>
+  <Card title="Pengujian" href="/docs/modul-testing/testing">
+    Unit test, integration test, doctest, dan perintah cargo test.
+  </Card>
+</Cards>
+
+## Prasyarat
+
+<Callout type="info" title="Konteks proyek">
+Contoh di modul ini memakai proyek Cargo dari [modul pengenalan](/docs/pengenalan/cargo).
+Pastikan Anda sudah bisa menjalankan `cargo build` dan `cargo test`.
+</Callout>
+
+## Setelah modul ini
+
+Anda siap masuk ke [topik lanjutan](/docs/lanjutan): smart pointer, konkurensi, async,
+unsafe Rust, dan macro.

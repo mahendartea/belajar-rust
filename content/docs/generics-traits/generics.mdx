@@ -1,0 +1,180 @@
+---
+title: "Generics: Kode yang Fleksibel"
+description: "Menulis satu fungsi, struct, atau enum yang bekerja untuk banyak tipe tanpa duplikasi"
+icon: "Layers"
+---
+
+Generik (generics) memungkinkan Anda menulis satu potongan kode yang bekerja untuk banyak tipe data. Daripada menyalin fungsi yang sama untuk `i32`, `f64`, dan tipe lain, Anda menulisnya sekali dengan parameter tipe. Kompilator Rust akan memastikan setiap penggunaan tetap aman terhadap tipe.
+
+## Masalah: kode yang berulang
+
+Bayangkan Anda perlu mencari nilai terbesar dari dua angka. Tanpa generik, setiap tipe menuntut fungsi sendiri. Perhatikan betapa isinya identik dan hanya berbeda pada tanda tipe, sehingga perubahan logika harus disalin ke semua tempat.
+
+```rust title="src/main.rs"
+fn terbesar_i32(a: i32, b: i32) -> i32 {
+    if a > b { a } else { b }
+}
+
+fn terbesar_f64(a: f64, b: f64) -> f64 {
+    if a > b { a } else { b }
+}
+
+fn main() {
+    println!("{}", terbesar_i32(3, 7));
+}
+```
+
+```text
+7
+```
+
+## Fungsi generik
+
+Dengan parameter tipe `T`, satu fungsi dapat melayani semua tipe yang dapat dibandingkan. Operator `>` membutuhkan kemampuan perbandingan, sehingga kita menambahkan ikatan trait (trait bound) `PartialOrd`.
+
+```rust title="src/main.rs"
+fn terbesar<T: PartialOrd>(a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+fn main() {
+    println!("{}", terbesar(3, 7));
+    println!("{}", terbesar(2.5, 1.5));
+    println!("{}", terbesar("apel", "mangga"));
+}
+```
+
+```text
+7
+2.5
+mangga
+```
+
+Bagian `<T: PartialOrd>` menyatakan bahwa `T` boleh tipe apa pun asalkan mendukung perbandingan parsial. Kompilator memeriksa persyaratan ini pada setiap pemanggilan, sehingga kesalahan tipe tertangkap saat kompilasi, bukan saat program berjalan.
+
+## Struct dan enum generik
+
+Struct juga dapat memiliki parameter tipe. Contoh berikut mendefinisikan titik koordinat yang elemennya boleh bilangan bulat atau pecahan. Perhatikan dua blok `impl`: satu berlaku untuk semua `T`, satu lagi hanya untuk `T` yang dapat ditampilkan.
+
+```rust title="src/main.rs"
+use std::fmt::Display;
+
+struct Titik<T> {
+    x: T,
+    y: T,
+}
+
+impl<T> Titik<T> {
+    fn baru(x: T, y: T) -> Self {
+        Titik { x, y }
+    }
+}
+
+impl<T: Display> Titik<T> {
+    fn tampilkan(&self) {
+        println!("({}, {})", self.x, self.y);
+    }
+}
+
+fn main() {
+    let bulat = Titik::baru(1, 2);
+    let pecahan = Titik::baru(0.5, 1.5);
+
+    bulat.tampilkan();
+    pecahan.tampilkan();
+}
+```
+
+```text
+(1, 2)
+(0.5, 1.5)
+```
+
+Metode `tampilkan` hanya tersedia ketika `T` mengimplementasikan `Display`. Jika Anda mencoba memanggilnya pada `Titik` yang berisi tipe tanpa `Display`, kompilator menolak dengan pesan yang jelas.
+
+Enum standar seperti `Option<T>` dan `Result<T, E>` juga generik. `Option<T>` berarti "mungkin ada nilai bertipe `T`", sedangkan `Result<T, E>` berarti "berhasil dengan `T` atau gagal dengan `E`". Pola yang sama dapat Anda pakai untuk enum buatan sendiri.
+
+## Beberapa parameter dan klausa where
+
+Struct dapat menerima lebih dari satu parameter tipe. Contoh `Pasangan<A, B>` menyimpan dua nilai yang boleh berbeda tipe, dan metode `tukar` mengembalikan pasangan dengan urutan terbalik.
+
+```rust title="src/main.rs"
+struct Pasangan<A, B> {
+    kiri: A,
+    kanan: B,
+}
+
+impl<A, B> Pasangan<A, B> {
+    fn baru(kiri: A, kanan: B) -> Self {
+        Pasangan { kiri, kanan }
+    }
+
+    fn tukar(self) -> Pasangan<B, A> {
+        Pasangan {
+            kiri: self.kanan,
+            kanan: self.kiri,
+        }
+    }
+}
+
+fn main() {
+    let p = Pasangan::baru("usia", 20);
+    let q = p.tukar();
+    println!("{}: {}", q.kiri, q.kanan);
+}
+```
+
+```text
+20: usia
+```
+
+Ketika ikatan trait semakin banyak, menuliskannya di dalam kurung sudut membuat tanda tangan fungsi sulit dibaca. Klausa `where` memindahkan semua syarat ke baris terpisah sehingga maksud kode lebih mudah dipindai.
+
+```rust title="src/main.rs"
+use std::fmt::Display;
+
+fn cetak_berpasangan<T, U>(a: T, b: U)
+where
+    T: Display,
+    U: Display,
+{
+    println!("{} dan {}", a, b);
+}
+
+fn main() {
+    cetak_berpasangan(42, "teks");
+}
+```
+
+```text
+42 dan teks
+```
+
+## Monomorphization dan biaya runtime
+
+Generik di Rust tidak menimbulkan biaya pemeriksaan tipe saat program berjalan. Kompilator melakukan monomorfisasi (monomorphization): setiap tipe konkret yang dipakai menghasilkan salinan kode khusus. Inilah yang disebut abstraksi tanpa biaya (zero-cost abstraction), karena hasil akhirnya setara dengan kode yang ditulis manual per tipe.
+
+Konsekuensinya ada di sisi kompilasi: semakin banyak tipe yang dipakai pada fungsi generik, semakin banyak kode yang dihasilkan. Untuk sebagian besar program hal ini tidak menjadi masalah, tetapi perlu diingat ketika generik dipakai sangat luas.
+
+Generik konstanta (const generics) memungkinkan ukuran array menjadi parameter tipe. Sebuah fungsi seperti `fn jumlah<const N: usize>(nilai: [i32; N]) -> i32` dapat menerima array dengan panjang berapa pun, dan kompilator mengetahui nilai `N` saat kompilasi. Karena panjangnya sudah pasti, tidak ada pemeriksaan tambahan yang tersembunyi saat program berjalan.
+
+## Generics atau pengiriman dinamis
+
+Generik menyelesaikan tipe pada saat kompilasi, sehingga pemanggilan metode dapat langsung diarahkan. Pendekatan lain adalah pengiriman dinamis (dynamic dispatch) melalui trait object, yang memilih implementasi saat program berjalan. Generik unggul dalam performa, sedangkan trait object unggul ketika Anda perlu mencampur banyak tipe dalam satu koleksi.
+
+<Callout type="info" title="Kapan memilih yang mana">
+Gunakan generik ketika tipe diketahui saat kompilasi dan performa menjadi prioritas. Gunakan trait object ketika Anda membutuhkan satu koleksi berisi tipe berbeda. Perbandingan lengkapnya dibahas di [Trait Object & Dynamic Dispatch](/docs/generics-traits/trait-objects).
+</Callout>
+
+## Ringkasan
+
+- Generik menghilangkan duplikasi kode untuk banyak tipe dan tetap diperiksa kompilator.
+- Ikatan trait menentukan kemampuan yang harus dimiliki parameter tipe.
+- Struct, enum, dan metode dapat generik, termasuk beberapa parameter sekaligus, dan klausa `where` merapikan syaratnya.
+- Monomorfisasi membuat generik cepat saat berjalan, dengan biaya di ukuran biner dan waktu kompilasi.
+
+## Latihan
+
+1. Buat struct generik `Tumpukan<T>` dengan metode `dorong` dan `ambil` yang menggunakan `Vec<T>`, lalu uji dengan `i32` dan `String`.
+2. Tulis fungsi generik `terkecil` yang mengembalikan nilai terkecil dari sebuah slice, dengan ikatan trait yang sesuai.
+3. Ubah `Pasangan<A, B>` agar memiliki metode `map_kiri` yang menerima fungsi dan mengubah nilai kiri tanpa menyentuh nilai kanan.

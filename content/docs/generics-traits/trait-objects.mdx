@@ -1,0 +1,156 @@
+---
+title: "Trait Object & Dynamic Dispatch"
+description: "Menggabungkan tipe berbeda lewat trait object dan memahami biaya pengiriman dinamis"
+icon: "Box"
+---
+
+Terkadang Anda perlu menyimpan banyak nilai dengan tipe berbeda dalam satu koleksi, selama semuanya memiliki perilaku yang sama. Generik tidak dapat melakukannya karena setiap parameter tipe harus konkret. Di sinilah trait object berperan, dengan memindahkan pemilihan implementasi ke saat program berjalan.
+
+## Kebutuhan koleksi heterogen
+
+Bayangkan sebuah program menggambar yang menyimpan persegi dan lingkaran dalam satu daftar. Keduanya adalah tipe berbeda dengan ukuran berbeda, sehingga `Vec<Persegi>` maupun `Vec<Lingkaran>` tidak cukup. Yang Anda butuhkan adalah satu tipe wadah yang dapat menampung apa pun selama ia menyediakan method `luas` dan `nama`.
+
+Solusinya adalah tipe abstrak `dyn Bentuk`, yaitu trait object (objek trait). Karena ukurannya tidak diketahui saat kompilasi, ia harus diletakkan di balik pointer, umumnya `Box<dyn Bentuk>`. Varian `&dyn Bentuk` dipakai ketika Anda hanya meminjam nilai tanpa mengambil kepemilikan.
+
+```rust title="src/main.rs"
+trait Bentuk {
+    fn luas(&self) -> f64;
+    fn nama(&self) -> &str;
+}
+
+struct Persegi {
+    sisi: f64,
+}
+
+struct Lingkaran {
+    jari_jari: f64,
+}
+
+impl Bentuk for Persegi {
+    fn luas(&self) -> f64 {
+        self.sisi * self.sisi
+    }
+
+    fn nama(&self) -> &str {
+        "persegi"
+    }
+}
+
+impl Bentuk for Lingkaran {
+    fn luas(&self) -> f64 {
+        std::f64::consts::PI * self.jari_jari * self.jari_jari
+    }
+
+    fn nama(&self) -> &str {
+        "lingkaran"
+    }
+}
+
+fn main() {
+    let daftar: Vec<Box<dyn Bentuk>> = vec![
+        Box::new(Persegi { sisi: 3.0 }),
+        Box::new(Lingkaran { jari_jari: 1.0 }),
+    ];
+
+    for bentuk in &daftar {
+        println!("{}: {:.2}", bentuk.nama(), bentuk.luas());
+    }
+}
+```
+
+```text
+persegi: 9.00
+lingkaran: 3.14
+```
+
+Setiap elemen dibungkus `Box` agar ukurannya seragam, yaitu sebesar satu pointer. Method `luas` dan `nama` dipanggil lewat referensi ke trait object, sehingga tipe konkret di baliknya tidak perlu diketahui oleh loop. Anda juga dapat menulis fungsi yang menerima `&[Box<dyn Bentuk>]` untuk memproses koleksi seperti ini dari luar.
+
+## Pengiriman statis dan dinamis
+
+Ketika Anda memanggil method pada nilai generik, kompilator sudah mengetahui tipe konkretnya dan dapat mengarahkan pemanggilan langsung. Ini disebut pengiriman statis (static dispatch), dan hasilnya sama cepat dengan pemanggilan fungsi biasa.
+
+Pada trait object, tipe konkret baru diketahui saat berjalan. Setiap `Box<dyn Bentuk>` menyimpan dua pointer: satu ke data dan satu ke tabel metode virtual (vtable) milik tipe tersebut. Pemanggilan method mencari alamat fungsi di tabel itu, sehingga ada sedikit biaya tambahan. Ukuran `Box<dyn Bentuk>` juga dua kali ukuran pointer biasa.
+
+<Callout type="warn" title="Biaya yang perlu dipertimbangkan">
+Pengiriman dinamis (dynamic dispatch) biasanya cukup cepat untuk aplikasi sehari-hari. Namun pada loop yang sangat panas, pemanggilan melalui vtable dapat menghalangi inlining dan optimasi lintas fungsi. Ukur dahulu sebelum mengorbankan kesederhanaan desain.
+</Callout>
+
+## Keamanan objek
+
+Tidak semua trait dapat dijadikan trait object. Sebuah trait disebut aman untuk objek (object safe) jika method-nya dapat dipanggil tanpa mengetahui tipe konkret. Beberapa syarat utamanya: method tidak boleh memiliki parameter generik, tidak boleh mengembalikan `Self` secara langsung, dan tidak boleh memakai `Self` di posisi yang menuntut ukuran pasti.
+
+Method seperti `fn clone(&self) -> Self` melanggar aturan tersebut karena pemanggil harus tahu tipe hasilnya. Trait yang memiliki method statis tanpa `self` juga tidak dapat dipakai sebagai objek. Jika kompilator menolak `dyn Trait`, periksa tanda tangan method dan pindahkan bagian generik ke method terpisah.
+
+## Memilih generics atau dyn
+
+Gunakan generik ketika tipe diketahui saat kompilasi, ketika performa menjadi prioritas, atau ketika Anda ingin kompilator memeriksa semuanya sedini mungkin. Gunakan trait object ketika koleksi harus mencampur tipe berbeda, ketika daftar tipe baru dapat ditambahkan tanpa mengubah kode pemanggil, atau ketika ukuran biner perlu ditekan.
+
+Keduanya dapat digabung. Sebuah fungsi generik dapat menerima `Box<dyn Bentuk>` sebagai tipe konkretnya, dan trait object dapat memiliki method yang mengembalikan tipe generik selama method itu sendiri bukan bagian dari kontrak objek.
+
+## Alternatif enum dan downcasting
+
+Jika jumlah varian terbatas dan diketahui sejak awal, enum sering lebih tepat. Enum menyimpan varian secara langsung tanpa alokasi heap dan tetap memungkinkan pencocokan pola yang lengkap.
+
+```rust title="src/main.rs"
+enum Bentuk {
+    Persegi(f64),
+    Lingkaran(f64),
+}
+
+impl Bentuk {
+    fn luas(&self) -> f64 {
+        match self {
+            Bentuk::Persegi(sisi) => sisi * sisi,
+            Bentuk::Lingkaran(r) => std::f64::consts::PI * r * r,
+        }
+    }
+}
+
+fn main() {
+    let daftar = vec![Bentuk::Persegi(3.0), Bentuk::Lingkaran(1.0)];
+    let total: f64 = daftar.iter().map(|b| b.luas()).sum();
+    println!("{:.2}", total);
+}
+```
+
+```text
+12.14
+```
+
+Enum unggul ketika himpunan varian stabil, karena kompilator memaksa Anda menangani setiap kemungkinan. Trait object lebih luwes ketika tipe berasal dari crate lain atau ketika pengguna pustaka ingin menambahkan implementasi sendiri.
+
+Sesekali Anda perlu mengembalikan tipe konkret dari trait object. Trait `Any` menyediakan penurunan tipe (downcasting) melalui `downcast_ref`, yang mengembalikan `Option` berisi referensi jika tipe cocok.
+
+```rust title="src/main.rs"
+use std::any::Any;
+
+fn main() {
+    let nilai: Box<dyn Any> = Box::new(42);
+
+    if let Some(angka) = nilai.downcast_ref::<i32>() {
+        println!("angka: {}", angka);
+    } else {
+        println!("tipe lain");
+    }
+}
+```
+
+```text
+angka: 42
+```
+
+Gunakan downcasting secara hemat. Kebutuhan turun ke tipe konkret sering menandakan bahwa operasi tersebut sebaiknya menjadi method pada trait, sehingga pemanggil tidak perlu mengetahui tipe di baliknya.
+
+## Ringkasan
+
+- Trait object memungkinkan satu koleksi berisi tipe berbeda yang berbagi perilaku.
+- `Box<dyn Trait>` memiliki data, sedangkan `&dyn Trait` hanya meminjamnya.
+- Pengiriman dinamis memakai vtable sehingga lebih luwes tetapi sedikit lebih lambat.
+- Hanya trait yang aman untuk objek yang dapat dipakai sebagai `dyn Trait`.
+- Enum adalah alternatif yang lebih cepat ketika variannya terbatas dan stabil.
+
+## Latihan
+
+1. Tambahkan struct `Segitiga` ke contoh `Bentuk`, lalu masukkan ke dalam `Vec<Box<dyn Bentuk>>` tanpa mengubah loop pencetakan.
+2. Tulis fungsi `total_luas(bentuk: &[Box<dyn Bentuk>]) -> f64` dan bandingkan hasilnya dengan versi yang memakai enum.
+3. Buat trait `Hewan` dengan method `suara`, lalu simpan seekor kucing dan seekor anjing dalam satu vektor trait object.

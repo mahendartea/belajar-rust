@@ -1,0 +1,180 @@
+---
+title: Tuple & Array
+description: Menyimpan beberapa nilai sekaligus dengan tuple dan array berukuran tetap di Rust
+icon: Grid3x3
+---
+
+Ketika satu variabel perlu menampung beberapa nilai, Rust menyediakan dua pilihan dasar: tuple dan array. Tuple boleh berisi tipe berbeda, sedangkan array menampung banyak nilai bertipe sama dengan panjang tetap. Memilih wadah yang tepat sejak awal membuat kode lebih jelas dan menghindari alokasi yang tidak perlu.
+
+## Tuple
+
+Tuple adalah kumpulan nilai berurutan yang tipenya boleh berbeda. Jumlah dan urutan tipe menjadi bagian dari tipe tuple itu sendiri.
+
+```rust title="src/main.rs"
+fn main() {
+    let siswa = ("Rina", 20, 87.5);
+
+    println!("nama  : {}", siswa.0);
+    println!("umur  : {}", siswa.1);
+    println!("nilai : {}", siswa.2);
+}
+```
+
+```text
+nama  : Rina
+umur  : 20
+nilai : 87.5
+```
+
+Elemen diakses dengan titik diikuti indeks yang dimulai dari nol. Tipe `("Rina", 20, 87.5)` adalah `(&str, i32, f64)`, sehingga tuple dengan jumlah elemen berbeda dianggap tipe lain.
+
+## Destructuring dan Nilai Kembali
+
+Tuple dapat dibongkar (destructure) langsung pada pola `let`, dan dapat dipakai untuk mengembalikan beberapa nilai dari satu fungsi.
+
+```rust title="src/main.rs"
+fn bagi(dividen: i32, pembagi: i32) -> (i32, i32) {
+    (dividen / pembagi, dividen % pembagi)
+}
+
+fn main() {
+    let titik = (3.0, 4.5);
+    let (x, y) = titik;
+    println!("x = {x}, y = {y}");
+
+    let (hasil, sisa) = bagi(17, 5);
+    println!("17 = 5 * {hasil} + {sisa}");
+}
+```
+
+```text
+x = 3, y = 4.5
+17 = 5 * 3 + 2
+```
+
+Garis bawah `_` dapat dipakai untuk melewati elemen yang tidak dibutuhkan, misalnya `let (_, nilai) = data;`.
+
+## Unit Type dan Array
+
+Tuple kosong `()` disebut unit type, yaitu tipe dari ekspresi yang tidak menghasilkan nilai. Fungsi tanpa nilai kembali, blok `if` tanpa `else`, dan `println!` semuanya bertipe unit.
+
+Array menampung elemen bertipe sama dengan panjang yang menjadi bagian dari tipe, ditulis `[T; N]`. Panjangnya tidak dapat berubah setelah dideklarasikan.
+
+```rust title="src/main.rs"
+fn main() {
+    let nilai = [80, 75, 90, 60, 85];
+    let nol = [0; 5];
+
+    println!("jumlah = {}", nilai.len());
+    println!("pertama = {}", nilai[0]);
+    println!("nol = {:?}", nol);
+}
+```
+
+```text
+jumlah = 5
+pertama = 80
+nol = [0, 0, 0, 0, 0]
+```
+
+Bentuk `[0; 5]` membuat lima elemen bernilai nol. Karena panjangnya diketahui saat kompilasi, array disimpan di stack tanpa alokasi heap.
+
+## Pemeriksaan Batas dan Iterasi
+
+Akses indeks di luar rentang menyebabkan panic saat runtime, bukan menghasilkan nilai acak. Pemeriksaan batas (bounds check) ini mencegah pembacaan memori di luar array.
+
+```rust title="src/main.rs"
+fn main() {
+    let nilai = [80, 75, 90];
+    let indeks = 3;
+
+    if indeks < nilai.len() {
+        println!("nilai = {}", nilai[indeks]);
+    } else {
+        println!("indeks {indeks} di luar rentang");
+    }
+
+    let mut total = 0;
+    for x in &nilai {
+        total += x;
+    }
+    println!("total = {total}");
+}
+```
+
+```text
+indeks 3 di luar rentang
+total = 245
+```
+
+Menulis `for x in &nilai` meminjam array sehingga array tetap dapat dipakai setelah perulangan. Untuk memperoleh indeks sekaligus nilainya, gunakan `nilai.iter().enumerate()`.
+
+## Array, Vec, Slice, dan Tuple Struct
+
+Array cocok ketika jumlah elemen sudah pasti dan kecil, misalnya koordinat atau buffer tetap. `Vec` cocok ketika jumlah elemen berubah saat program berjalan karena datanya disimpan di heap. Pembahasan lanjut ada di halaman [struktur data](/docs/struktur-data).
+
+Slice adalah potongan array atau `Vec` yang dipinjam tanpa menyalin data. Rentang `1..4` mencakup indeks 1 sampai 3.
+
+```rust title="src/main.rs"
+struct Meter(f64);
+
+fn main() {
+    let nilai = [80, 75, 90, 60, 85];
+    let tengah = &nilai[1..4];
+    println!("potongan = {:?}", tengah);
+    let jarak = Meter(12.5);
+    println!("jarak = {} meter", jarak.0);
+}
+```
+
+Slice bertipe `&[i32]` dan dapat diterima fungsi yang bekerja pada array bertipe elemen sama. `Meter` adalah tuple struct, yaitu struct tanpa nama field yang memberi makna pada tuple sehingga `Meter(12.5)` tidak tertukar dengan tipe lain.
+
+## Contoh: Statistik Nilai Ujian
+
+Program berikut menghitung nilai terendah, tertinggi, dan rata-rata, lalu mengembalikan ketiganya sebagai tuple.
+
+```rust title="src/main.rs"
+fn statistik(nilai: &[f64]) -> (f64, f64, f64) {
+    let mut minimum = nilai[0];
+    let mut maksimum = nilai[0];
+    let mut total = 0.0;
+    for x in nilai {
+        if *x < minimum { minimum = *x; }
+        if *x > maksimum { maksimum = *x; }
+        total += x;
+    }
+
+    (minimum, maksimum, total / nilai.len() as f64)
+}
+
+fn main() {
+    let nilai = [78.0, 92.5, 65.0, 88.0, 70.5];
+    let (min, max, rata) = statistik(&nilai);
+    println!("nilai     = {:?}", nilai);
+    println!("terendah  = {min:.1}");
+    println!("tertinggi = {max:.1}");
+    println!("rata-rata = {rata:.2}");
+}
+```
+
+```text
+nilai     = [78.0, 92.5, 65.0, 88.0, 70.5]
+terendah  = 65.0
+tertinggi = 92.5
+rata-rata = 78.80
+```
+
+Parameter `&[f64]` membuat fungsi menerima array maupun slice. Karena panjang array pada contoh ini selalu minimal satu, akses `nilai[0]` aman; untuk data yang mungkin kosong, periksa `is_empty()` lebih dahulu.
+
+## Ringkasan
+
+- Tuple mengelompokkan nilai bertipe berbeda dan diakses dengan `.0`, `.1`, atau destructuring.
+- Tuple sering dipakai untuk mengembalikan beberapa nilai dari satu fungsi.
+- Array bertipe `[T; N]`, panjangnya tetap, disimpan di stack, dan diperiksa batasnya saat runtime.
+- Gunakan array untuk panjang tetap dan `Vec` untuk panjang yang berubah.
+- Slice seperti `&arr[1..3]` meminjam sebagian data tanpa menyalinnya.
+
+## Latihan
+
+1. Buat tuple berisi nama, umur, dan tinggi badan, lalu bongkar isinya dengan `let` dan tampilkan setiap nilai dengan label.
+2. Tulis fungsi `min_max(&[i32]) -> Option<(i32, i32)>` yang mengembalikan `None` untuk array kosong dan `Some` berisi nilai terkecil serta terbesar bila ada isinya.

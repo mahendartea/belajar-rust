@@ -1,0 +1,50 @@
+---
+title: Kepemilikan & Referensi
+description: Memahami ownership, borrowing, lifetime, dan slice — inti keamanan memori Rust
+icon: KeyRound
+---
+
+Inilah modul yang paling membedakan Rust dari bahasa lain. Kepemilikan (ownership) adalah
+seperangkat aturan yang memungkinkan compiler membebaskan memori secara otomatis tanpa
+garbage collector, sekaligus menolak akses yang tidak aman sebelum program berjalan.
+
+Jangan terburu-buru. Jika satu halaman terasa berat, tulis ulang contohnya, ubah satu baris,
+lalu baca pesan compiler. Rasa bingung di modul ini normal dan biasanya hilang setelah Anda
+menyelesaikan latihan.
+
+## Yang akan Anda pelajari
+
+- Tiga aturan kepemilikan dan bagaimana aturan itu menggantikan manajemen memori manual.
+- Perbedaan move dan copy, serta kapan `clone` benar-benar diperlukan.
+- Cara meminjam nilai dengan `&` dan `&mut`, termasuk aturan alias dan mutabilitas.
+- Mengapa anotasi lifetime ada dan kapan compiler membutuhkannya.
+- Memakai slice `&str` dan `&[T]` untuk bekerja dengan sebagian data tanpa menyalin.
+
+<Cards>
+  <Card title="Kepemilikan" href="/docs/kepemilikan/ownership">
+    Stack, heap, move semantics, tipe Copy, dan Drop.
+  </Card>
+  <Card title="Pinjaman & Referensi" href="/docs/kepemilikan/borrowing">
+    Referensi bersama dan eksklusif, aturan borrow checker, serta cara mengatasinya.
+  </Card>
+  <Card title="Lifetime" href="/docs/kepemilikan/lifetimes">
+    Anotasi umur referensi, elision, lifetime pada struct, dan `'static`.
+  </Card>
+  <Card title="Slice" href="/docs/kepemilikan/slices">
+    Pandangan sebagian atas array, Vec, dan String tanpa mengambil kepemilikan.
+  </Card>
+</Cards>
+
+## Prasyarat
+
+<Callout type="warn" title="Jangan lewati dasar">
+Modul ini mengasumsikan Anda nyaman dengan [fungsi](/docs/dasar/fungsi) dan
+[tipe data](/docs/dasar/nilai-dan-variabel). Jika istilah seperti stack, heap, atau pointer
+masih asing, luangkan waktu untuk membaca bagian pengantar di halaman pertama.
+</Callout>
+
+## Setelah modul ini
+
+Anda akan bisa membaca pesan error borrow checker dengan tenang dan merancang fungsi yang
+meminjam data alih-alih menyalinnya. Kemampuan ini akan dipakai di hampir semua modul
+berikutnya.

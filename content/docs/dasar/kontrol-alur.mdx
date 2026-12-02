@@ -1,0 +1,180 @@
+---
+title: Kontrol Alur
+description: Mengatur percabangan dan perulangan dengan if, loop, while, for, serta match di Rust
+icon: GitBranch
+---
+
+Program yang berguna harus dapat mengambil keputusan dan mengulang pekerjaan. Rust menyediakan `if` dan `match` untuk percabangan, serta `loop`, `while`, dan `for` untuk perulangan.
+
+Hampir semua konstruksi kontrol alur (control flow) di Rust berupa ekspresi, sehingga hasilnya dapat langsung disimpan ke variabel.
+
+## if sebagai Ekspresi
+
+`if` mengevaluasi kondisi bertipe `bool`, lalu menjalankan blok yang sesuai. Rust tidak memiliki konversi implisit ke boolean (truthiness), jadi angka atau string tidak dapat dipakai langsung sebagai kondisi.
+
+```rust title="src/main.rs"
+fn main() {
+    let nilai = 85;
+    let stok = 0;
+
+    let status = if nilai >= 75 { "lulus" } else { "remedial" };
+    println!("status = {status}");
+
+    if stok > 0 {
+        println!("tersedia");
+    } else if nilai >= 80 {
+        println!("stok habis, predikat B");
+    }
+}
+```
+
+```text
+status = lulus
+stok habis, predikat B
+```
+
+Kedua cabang pada `if` yang menghasilkan nilai harus bertipe sama. Rantai `else if` diperiksa berurutan dan berhenti pada cabang pertama yang benar.
+
+## loop, Label, dan while
+
+`loop` mengulang tanpa henti sampai `break` dijalankan. Nilai setelah `break` menjadi nilai seluruh ekspresi `loop`.
+
+```rust title="src/main.rs"
+fn main() {
+    let mut counter = 0;
+
+    let hasil = loop {
+        counter += 1;
+        if counter == 5 { break counter * 10; }
+    };
+    println!("hasil = {hasil}");
+
+    'luar: for baris in 1..=3 {
+        for kolom in 1..=3 {
+            if baris * kolom == 6 {
+                println!("ditemukan di ({baris}, {kolom})");
+                break 'luar;
+            }
+        }
+    }
+}
+```
+
+Label seperti `'luar` diperlukan agar `break` keluar dari perulangan luar, bukan hanya perulangan terdalam.
+
+`while` mengulang selama kondisinya benar dan cocok dipakai ketika jumlah iterasi belum diketahui.
+
+```rust title="src/main.rs"
+fn main() {
+    let mut sisa = 100;
+    let mut langkah = 0;
+    while sisa > 1 {
+        sisa = if sisa % 2 == 0 { sisa / 2 } else { 3 * sisa + 1 };
+        langkah += 1;
+    }
+
+    println!("selesai dalam {langkah} langkah");
+}
+```
+
+## for dan Range
+
+`for` mengiterasi sebuah iterator, umumnya rentang (range). Rentang `0..5` menghasilkan 0 sampai 4, sedangkan `0..=5` menghasilkan 0 sampai 5.
+
+```rust title="src/main.rs"
+fn main() {
+    for i in 0..3 { print!("{i} "); }
+    println!();
+
+    for i in (1..=5).rev() { print!("{i} "); }
+    println!();
+
+    for i in (0..10).step_by(2) { print!("{i} "); }
+    println!();
+}
+```
+
+`rev()` membalik urutan dan `step_by(2)` melompat dua langkah, sedangkan `continue` melewati sisa iterasi saat ini. Pilih `for` untuk koleksi atau rentang yang sudah diketahui, `while` untuk kondisi yang berubah, dan `loop` bila perulangan harus berhenti melalui `break` sambil mengembalikan nilai.
+
+## match Singkat
+
+`match` membandingkan nilai dengan beberapa pola, dan semua kemungkinan wajib ditangani.
+
+```rust title="src/main.rs"
+enum Arah {
+    Utara,
+    Selatan,
+}
+
+fn main() {
+    let arah = Arah::Selatan;
+
+    let pesan = match arah {
+        Arah::Utara => "menuju pegunungan",
+        Arah::Selatan => "menuju pantai",
+    };
+    println!("{pesan}");
+
+    match 7 % 2 {
+        0 => println!("genap"),
+        _ => println!("ganjil"),
+    }
+}
+```
+
+Pola `_` cocok dengan nilai apa pun dan menjadi cabang cadangan.
+
+## Contoh: FizzBuzz dan Prima
+
+FizzBuzz mencetak angka 1 sampai 15, mengganti kelipatan 3 dengan `Fizz`, kelipatan 5 dengan `Buzz`, dan kelipatan keduanya dengan `FizzBuzz`.
+
+```rust title="src/main.rs"
+fn main() {
+    for n in 1..=15 {
+        match (n % 3, n % 5) {
+            (0, 0) => println!("FizzBuzz"),
+            (0, _) => println!("Fizz"),
+            (_, 0) => println!("Buzz"),
+            _ => println!("{n}"),
+        }
+    }
+}
+```
+
+Pencarian bilangan prima memakai perulangan bersarang. Kandidat diuji dengan pembagi sampai akar kuadratnya, lalu perulangan dihentikan lebih awal saat pembagi ditemukan.
+
+```rust title="src/main.rs"
+fn main() {
+    for kandidat in 2..=30 {
+        let mut prima = true;
+        let mut pembagi = 2;
+
+        while pembagi * pembagi <= kandidat {
+            if kandidat % pembagi == 0 {
+                prima = false;
+                break;
+            }
+            pembagi += 1;
+        }
+
+        if prima { print!("{kandidat} "); }
+    }
+    println!();
+}
+```
+
+Tabel perkalian dapat dibuat dengan `for` bersarang dan penentu lebar empat karakter pada `print!`, dijalankan di dalam dua perulangan 1 sampai 5 agar kolom tetap rapi.
+
+## Ringkasan
+
+- `if` adalah ekspresi; kondisinya wajib `bool` dan kedua cabang harus bertipe sama.
+- `loop` mengembalikan nilai melalui `break`, dan label memungkinkan keluar dari perulangan luar.
+- `for` paling aman untuk rentang dan koleksi, `while` untuk kondisi dinamis.
+- `rev()` dan `step_by()` menghasilkan iterator baru tanpa mengubah data aslinya.
+- `match` memaksa semua kemungkinan ditangani, dengan `_` sebagai cabang cadangan.
+
+## Latihan
+
+1. Cetak semua kelipatan 7 antara 1 dan 100 memakai `for` dan `step_by`.
+2. Cari pasangan bilangan 1 sampai 10 yang jumlahnya 12 dengan perulangan berlabel, lalu hentikan pencarian pada pasangan pertama.
+3. Buat tabel perkalian 1 sampai 9 dengan lebar kolom tetap dan garis pemisah setiap tiga baris.

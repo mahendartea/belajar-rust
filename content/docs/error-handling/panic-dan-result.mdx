@@ -1,0 +1,158 @@
+---
+title: Panic vs Result
+description: Membedakan kegagalan yang tidak dapat dipulihkan dari kegagalan yang wajar, lalu memilih panic atau Result
+icon: Triangle
+---
+
+Setiap program pasti menghadapi kegagalan. Rust membedakan dua bentuknya dengan tegas: kesalahan pemrograman yang tidak dapat dipulihkan, dan kegagalan wajar yang harus ditangani. Memahami perbedaan ini membuat kode Anda lebih aman dan lebih jujur terhadap pemakainya.
+
+## Dua Jenis Kegagalan
+
+Kegagalan jenis pertama adalah bug: indeks array di luar batas, pembagian dengan nol, atau asumsi yang ternyata tidak pernah benar. Untuk kasus ini Rust menyediakan `panic!`, yang menghentikan program saat itu juga.
+
+Kegagalan jenis kedua adalah kejadian yang sudah diperkirakan: berkas tidak ditemukan, input pengguna bukan angka, atau koneksi jaringan terputus. Untuk kasus ini Rust menyediakan `Result<T, E>`, sebuah nilai yang memaksa pemanggil memutuskan apa yang harus dilakukan.
+
+<Callout type="info" title="Aturan praktis">
+Gunakan `panic!` untuk situasi yang tidak seharusnya terjadi. Gunakan `Result` untuk situasi yang masuk akal terjadi di dunia nyata.
+</Callout>
+
+## Panic, Unwinding, dan Backtrace
+
+Saat `panic!` dipanggil, Rust secara default menjalankan *unwinding*: membersihkan stack dan menjalankan destructor sebelum program berhenti. Anda juga dapat memilih *abort* melalui pengaturan profil, yang langsung menghentikan proses tanpa pembersihan sehingga berkas binary lebih kecil.
+
+```rust title="src/main.rs"
+fn bagi(angka: i32, pembagi: i32) -> i32 {
+    if pembagi == 0 {
+        panic!("pembagi tidak boleh nol");
+    }
+    angka / pembagi
+}
+
+fn main() {
+    println!("hasil: {}", bagi(10, 2));
+    println!("hasil: {}", bagi(10, 0));
+}
+```
+
+```text
+hasil: 5
+thread 'main' panicked at src/main.rs:3:9:
+pembagi tidak boleh nol
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+```
+
+Pesan terakhir adalah petunjuk penting. Jalankan program dengan `RUST_BACKTRACE=1` untuk melihat jejak pemanggilan fungsi, dan `RUST_BACKTRACE=full` bila Anda membutuhkan detail lengkap. Backtrace menunjukkan dari mana panic berasal, bukan sekadar di mana ia meledak.
+
+## unwrap dan expect
+
+Dua metode ini mengubah `Result` menjadi nilai dengan cara memaksa: bila hasilnya `Err`, program panic. `unwrap` memakai pesan bawaan dari tipe error, sedangkan `expect` memungkinkan Anda menambahkan konteks.
+
+```rust title="src/main.rs"
+use std::fs;
+
+fn main() {
+    let isi = fs::read_to_string("konfigurasi.toml").unwrap();
+    println!("{}", isi);
+
+    let isi_kedua = fs::read_to_string("konfigurasi.toml")
+        .expect("konfigurasi.toml harus ada di direktori kerja");
+    println!("{}", isi_kedua);
+}
+```
+
+Pesan yang baik menjawab tiga hal: apa yang gagal, pada input apa, dan apa yang seharusnya tersedia. Bandingkan "called `Result::unwrap()` on an `Err` value" dengan "konfigurasi.toml harus ada di direktori kerja". Yang kedua langsung mengarahkan pembaca ke masalahnya.
+
+## Result dan Operator ?
+
+Tipe `Result<T, E>` memaksa Anda menangani kedua kemungkinan. Pola `match` paling eksplisit, tetapi cepat menjadi bertele-tele. Operator `?` mempersingkatnya: bila nilainya `Ok`, nilai di dalamnya diteruskan; bila `Err`, fungsi langsung mengembalikan error tersebut.
+
+```rust title="src/lib.rs"
+use std::num::ParseIntError;
+
+pub fn parse_usia(teks: &str) -> Result<u8, ParseIntError> {
+    let usia: u8 = teks.trim().parse()?;
+    Ok(usia)
+}
+```
+
+Secara konsep, baris dengan `?` setara dengan pencocokan berikut.
+
+```rust title="Bentuk desugaring operator ?"
+let usia: u8 = match teks.trim().parse() {
+    Ok(nilai) => nilai,
+    Err(e) => return Err(e.into()),
+};
+```
+
+Perhatikan `e.into()`. Operator `?` tidak sekadar mengembalikan error; ia mengonversinya lewat trait `From`. Karena itu `?` hanya boleh dipakai di fungsi yang mengembalikan `Result` atau `Option` dengan tipe error yang cocok, atau yang dapat dikonversi dari error asal.
+
+## main yang Mengembalikan Result
+
+Fungsi `main` boleh mengembalikan `Result`. Bila hasilnya `Err`, Rust mencetak error tersebut lewat `Debug` dan keluar dengan kode status bukan nol.
+
+```rust title="src/main.rs"
+use std::error::Error;
+use std::fs::File;
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let berkas = File::open("data.txt")?;
+    println!("berkas dibuka: {:?}", berkas);
+    Ok(())
+}
+```
+
+`Box<dyn Error>` berarti "error apa pun yang mengimplementasikan `Error`". Ini praktis untuk aplikasi karena beberapa jenis error berbeda dapat muncul di satu fungsi. Untuk mengganti tipe error menjadi pesan yang lebih ramah, gunakan `map_err`.
+
+```rust title="src/main.rs"
+use std::fs;
+
+fn main() -> Result<(), String> {
+    let isi = fs::read_to_string("data.txt")
+        .map_err(|e| format!("gagal membaca data.txt: {}", e))?;
+    println!("{}", isi);
+    Ok(())
+}
+```
+
+## Studi Kasus: Membaca File Tanpa unwrap
+
+Berikut versi yang menangani semua kemungkinan secara eksplisit. Fungsi ini mengembalikan `io::Error` dan menolak berkas kosong sebagai data tidak valid.
+
+```rust title="src/main.rs"
+use std::fs;
+use std::io;
+
+fn baca_konfigurasi(path: &str) -> Result<String, io::Error> {
+    let isi = fs::read_to_string(path)?;
+    if isi.trim().is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "berkas konfigurasi kosong",
+        ));
+    }
+    Ok(isi)
+}
+
+fn main() {
+    match baca_konfigurasi("app.conf") {
+        Ok(isi) => println!("konfigurasi dimuat:\n{}", isi),
+        Err(e) => eprintln!("tidak dapat memuat konfigurasi: {}", e),
+    }
+}
+```
+
+`?` meneruskan kegagalan sistem seperti berkas tidak ada atau izin ditolak. Pemeriksaan tambahan memakai `io::Error::new` agar pemanggil tetap menerima satu tipe error yang seragam. Pemanggil di `main` lalu memilih mencetak pesan dan melanjutkan, bukan berhenti mendadak.
+
+## Ringkasan
+
+- `panic!` untuk bug dan pelanggaran invariant; `Result` untuk kegagalan yang wajar terjadi.
+- `unwrap` dan `expect` memaksa nilai dan panic saat error; `expect` memberi pesan yang lebih berguna.
+- Operator `?` mengembalikan error lebih awal dan mengonversinya melalui `From`.
+- `main` dapat mengembalikan `Result`, sehingga error dilaporkan dengan rapi saat program berhenti.
+- `map_err` mengubah tipe atau pesan error tanpa kehilangan alur `?`.
+
+## Latihan
+
+1. Tulis fungsi `akar_kuadrat` yang mengembalikan `Result<f64, String>` dan menolak bilangan negatif, lalu panggil dari `main` tanpa `unwrap`.
+2. Ubah program pembaca berkas agar membedakan berkas tidak ditemukan dan berkas kosong, dengan pesan yang berbeda untuk masing-masing.
+3. Buat fungsi yang memakai `?` pada `parse::<i32>()` dan `fs::read_to_string`, kemudian gunakan `map_err` agar keduanya menjadi `String`.

@@ -1,0 +1,11 @@
+{
+  "title": "Struct, Enum & Pattern",
+  "icon": "Boxes",
+  "pages": [
+    "index",
+    "struct",
+    "enum",
+    "pattern-matching",
+    "metode"
+  ]
+}

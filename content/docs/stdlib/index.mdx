@@ -1,0 +1,51 @@
+---
+title: Standard Library
+description: Koleksi, string, iterator, closure, dan tipe pembungkus yang wajib dikuasai
+icon: Package
+---
+
+Rust sengaja menjaga bahasa intinya kecil, lalu menaruh sebagian besar fungsi di standard
+library. Modul ini membahas bagian yang paling sering Anda gunakan sehari-hari: `Option`,
+`Result`, `String`, `Vec`, `HashMap`, iterator, dan closure.
+
+Menguasai bagian ini membuat kode Anda lebih idiomatik. Banyak perulangan manual bisa diganti
+rantai iterator yang lebih ringkas, dan banyak `if` bertingkat bisa diganti combinator pada
+`Option` atau `Result`.
+
+## Yang akan Anda pelajari
+
+- Menangani nilai yang mungkin tidak ada dan operasi yang mungkin gagal.
+- Memilih antara `String` dan `&str` serta memahami encoding UTF-8.
+- Memakai `Vec`, `HashMap`, `BTreeMap`, dan `HashSet` secara efektif.
+- Menyusun pipeline iterator yang malas (lazy) dan efisien.
+- Menulis closure serta memahami trait `Fn`, `FnMut`, dan `FnOnce`.
+
+<Cards>
+  <Card title="Option & Result" href="/docs/stdlib/option-result">
+    Menggantikan null dan menangani kegagalan tanpa panik.
+  </Card>
+  <Card title="String & &str" href="/docs/stdlib/string">
+    String milik heap, slice teks, UTF-8, dan operasi umum.
+  </Card>
+  <Card title="Vec, HashMap & Koleksi" href="/docs/stdlib/vec-hashmap">
+    Koleksi dinamis, entry API, dan struktur data terurut.
+  </Card>
+  <Card title="Iterator" href="/docs/stdlib/iterator">
+    Adaptor, konsumen, rantai malas, dan iterator buatan sendiri.
+  </Card>
+  <Card title="Closure" href="/docs/stdlib/closure">
+    Menangkap lingkungan, move, dan batasan trait Fn.
+  </Card>
+</Cards>
+
+## Prasyarat
+
+<Callout type="info" title="Sebelum lanjut">
+Pastikan Anda sudah memahami [generics dan trait](/docs/generics-traits), karena sebagian
+besar API standard library menggunakan keduanya.
+</Callout>
+
+## Setelah modul ini
+
+Anda dapat menulis kode Rust yang terasa seperti Rust, bukan seperti terjemahan dari bahasa
+lain. Modul berikutnya memperdalam cara menangani kegagalan secara terstruktur.

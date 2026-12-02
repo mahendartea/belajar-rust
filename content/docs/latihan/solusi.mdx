@@ -1,0 +1,190 @@
+---
+title: Kunci Jawaban & Pembahasan
+description: Pembahasan solusi latihan dasar dan proyek akhir todo, lengkap dengan kode dan catatan desain
+icon: CircleCheck
+---
+
+Halaman ini menyajikan solusi ringkas untuk latihan pada modul sebelumnya, lalu implementasi proyek akhir `todo`. Bandingkan pendekatan dan alasannya setelah Anda mencoba sendiri. Tidak ada satu jawaban yang benar; solusi ini menekankan kode yang jelas, aman, dan mudah diuji.
+
+## Pembahasan Latihan Dasar
+
+### a sampai e: FizzBuzz, Rata-rata, Bentuk, Frekuensi, dan Error
+
+```rust title="src/latihan.rs"
+use std::collections::HashMap;
+
+fn fizzbuzz(n: u32) -> String {
+    match (n % 3, n % 5) {
+        (0, 0) => "FizzBuzz".into(),
+        (0, _) => "Fizz".into(),
+        (_, 0) => "Buzz".into(),
+        _ => n.to_string(),
+    }
+}
+
+fn rata_rata(data: &[f64]) -> Option<f64> {
+    (!data.is_empty()).then(|| data.iter().sum::<f64>() / data.len() as f64)
+}
+enum Bentuk { Persegi(f64), PersegiPanjang(f64, f64), Lingkaran(f64) }
+impl Bentuk {
+    fn luas(&self) -> f64 {
+        match self {
+            Bentuk::Persegi(s) => s * s,
+            Bentuk::PersegiPanjang(p, l) => p * l,
+            Bentuk::Lingkaran(r) => 3.14 * r * r,
+        }
+    }
+}
+fn frekuensi(teks: &str) -> HashMap<String, usize> {
+    let mut hasil = HashMap::new();
+    for kata in teks.split_whitespace() {
+        let k = kata.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+        if !k.is_empty() { *hasil.entry(k).or_insert(0) += 1; }
+    }
+    hasil
+}
+enum Galat { Baca(std::io::Error), Format(String) }
+impl From<std::io::Error> for Galat {
+    fn from(e: std::io::Error) -> Self { Galat::Baca(e) }
+}
+fn baca_port(path: &str) -> Result<u16, Galat> {
+    let isi = std::fs::read_to_string(path)?;
+    isi.trim().parse().map_err(|_| Galat::Format("port bukan angka".into()))
+}
+```
+
+Urutan pola `(0, 0)` pada FizzBuzz harus diperiksa lebih dulu. `rata_rata` mengembalikan `Option` karena slice kosong tidak punya rata-rata. `frekuensi` memakai `entry`, sedangkan `baca_port` memakai `From` agar operator `?` meneruskan error I/O secara otomatis.
+
+### f: Pengujian Fungsi Parse
+
+```rust title="src/main.rs"
+fn parse_id(teks: &str) -> Result<u32, String> {
+    teks.trim().parse().map_err(|_| format!("id tidak valid: {}", teks))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn valid() { assert_eq!(parse_id("42"), Ok(42)); }
+    #[test]
+    fn tidak_valid() { assert!(parse_id("abc").is_err()); }
+}
+```
+
+Test mencakup jalur sukses dan gagal. Tambahkan kasus spasi di tepi bila format input Anda mengizinkannya.
+
+## Solusi Proyek Akhir todo
+
+Proyek memakai tiga file: `src/main.rs` untuk alur CLI, `src/tugas.rs` untuk model dan operasi, serta `src/penyimpanan.rs` untuk baca-tulis JSON. Tambahkan `serde` dengan fitur `derive` dan `serde_json` pada `Cargo.toml`.
+
+### Model dan Operasi
+
+```rust title="src/tugas.rs"
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Tugas { pub id: u32, pub judul: String, pub selesai: bool }
+
+impl Tugas {
+    pub fn baru(id: u32, judul: String) -> Self {
+        Self { id, judul, selesai: false }
+    }
+}
+
+pub fn tambah(daftar: &mut Vec<Tugas>, judul: String) -> u32 {
+    let id = daftar.iter().map(|t| t.id).max().unwrap_or(0) + 1;
+    daftar.push(Tugas::baru(id, judul));
+    id
+}
+
+pub fn selesai(daftar: &mut [Tugas], id: u32) -> bool {
+    daftar.iter_mut().find(|t| t.id == id).map(|t| t.selesai = true).is_some()
+}
+
+pub fn hapus(daftar: &mut Vec<Tugas>, id: u32) -> bool {
+    let n = daftar.len();
+    daftar.retain(|t| t.id != id);
+    daftar.len() != n
+}
+```
+
+### Error dan Persistensi
+
+```rust title="src/penyimpanan.rs"
+use crate::tugas::Tugas;
+use std::{fs, path::Path};
+
+#[derive(Debug)]
+pub enum Error { Io(std::io::Error), Json(serde_json::Error) }
+
+impl From<std::io::Error> for Error { fn from(e: std::io::Error) -> Self { Error::Io(e) } }
+impl From<serde_json::Error> for Error { fn from(e: serde_json::Error) -> Self { Error::Json(e) } }
+
+pub fn muat(path: &Path) -> Result<Vec<Tugas>, Error> {
+    if !path.exists() { return Ok(Vec::new()); }
+    Ok(serde_json::from_str(&fs::read_to_string(path)?)?)
+}
+
+pub fn simpan(path: &Path, daftar: &[Tugas]) -> Result<(), Error> {
+    fs::write(path, serde_json::to_string_pretty(daftar)?)?;
+    Ok(())
+}
+```
+
+### Alur Program dan Test
+
+```rust title="src/main.rs"
+mod penyimpanan; mod tugas;
+
+use std::{env, path::PathBuf};
+
+fn main() -> Result<(), penyimpanan::Error> {
+    let path = PathBuf::from("tugas.json");
+    let mut daftar = penyimpanan::muat(&path)?;
+    let args: Vec<String> = env::args().skip(1).collect();
+    let id = || args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+
+    match args.first().map(String::as_str) {
+        Some("tambah") => {
+            let id = tugas::tambah(&mut daftar, args[1..].join(" "));
+            println!("Tugas {} ditambahkan", id);
+        }
+        Some("selesai") => println!("{}", if tugas::selesai(&mut daftar, id()) { "Selesai" } else { "Tidak ada" }),
+        Some("hapus") => println!("{}", if tugas::hapus(&mut daftar, id()) { "Dihapus" } else { "Tidak ada" }),
+        Some("cari") => for t in &daftar { if t.judul.to_lowercase().contains(&args[1..].join(" ").to_lowercase()) { println!("{} {}", t.id, t.judul); } },
+        _ => for t in &daftar {
+            println!("[{}] {} {}", if t.selesai { "x" } else { " " }, t.id, t.judul);
+        },
+    }
+
+    penyimpanan::simpan(&path, &daftar)?;
+    Ok(())
+}
+```
+
+```rust title="src/tugas.rs"
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn id_dan_hapus() {
+        let mut d = Vec::new();
+        assert_eq!(tambah(&mut d, "a".into()), 1);
+        assert!(hapus(&mut d, 1) && d.is_empty());
+    }
+}
+```
+
+## Ringkasan
+
+- Solusi latihan menekankan tipe yang tepat, seperti `Option` dan enum.
+- Custom error dengan `From` membuat operator `?` tetap ringkas.
+- Proyek todo memisahkan model, operasi, persistensi, dan alur CLI.
+- Solusi ini bukan satu-satunya jawaban yang benar.
+
+## Latihan
+
+1. Tambahkan test untuk `selesai`, termasuk kasus id yang tidak ditemukan.
+2. Ubah `penyimpanan` agar memakai format teks sederhana, lalu sesuaikan test-nya.
+3. Buat fungsi `statistik` yang mengembalikan jumlah tugas selesai dan belum selesai.
