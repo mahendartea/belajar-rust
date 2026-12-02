@@ -31,6 +31,8 @@ export const metadata: Metadata = {
   },
 };
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
 export default function Layout({ children }: LayoutProps<'/'>) {
   return (
     <html
@@ -39,7 +41,16 @@ export default function Layout({ children }: LayoutProps<'/'>) {
       suppressHydrationWarning
     >
       <body className="flex flex-col min-h-screen antialiased">
-        <RootProvider>{children}</RootProvider>
+        <RootProvider
+          search={{
+            options: {
+              type: 'static',
+              api: `${basePath}/api/search`,
+            },
+          }}
+        >
+          {children}
+        </RootProvider>
       </body>
     </html>
   );

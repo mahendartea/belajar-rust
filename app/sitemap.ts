@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { source } from '@/lib/source';
 
+export const dynamic = 'force-static';
+
 const baseUrl = 'https://belajar-rust.dev';
 
 export default function sitemap(): MetadataRoute.Sitemap {
