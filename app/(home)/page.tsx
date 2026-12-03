@@ -387,7 +387,7 @@ export default function HomePage() {
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_80%_at_50%_0%,rgba(249,115,22,0.18),transparent_70%)]"
           />
           <div className="relative">
-            <Logo className="mx-auto size-12" />
+            <Logo className="mx-auto size-14" />
             <h2 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl">
               Siap menulis Rust pertama Anda?
             </h2>
@@ -418,7 +418,7 @@ export default function HomePage() {
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 text-sm text-fd-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <Logo className="size-5" />
+            <Logo className="size-6" />
             <span className="font-medium text-fd-foreground">{appName}</span>
             <span aria-hidden="true">·</span>
             <span>Panduan Rust bahasa Indonesia</span>
