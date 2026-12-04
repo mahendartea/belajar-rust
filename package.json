@@ -2,6 +2,7 @@
   "name": "belajar-rust",
   "version": "1.0.0",
   "private": true,
+  "author": "Mahendar Dwi Payana <hendartea@gmail.com> (https://mahendartea.github.io/)",
   "engines": {
     "node": ">=22"
   },

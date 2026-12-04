@@ -2,7 +2,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import './global.css';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { Metadata } from 'next';
-import { appName, siteDescription } from '@/lib/shared';
+import { appName, author, siteDescription } from '@/lib/shared';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -21,6 +21,8 @@ export const metadata: Metadata = {
     template: `%s | ${appName}`,
   },
   description: siteDescription,
+  authors: [{ name: author.name, url: author.url }],
+  creator: author.name,
   keywords: ['rust', 'belajar rust', 'tutorial rust', 'bahasa indonesia', 'pemrograman sistem'],
   openGraph: {
     type: 'website',

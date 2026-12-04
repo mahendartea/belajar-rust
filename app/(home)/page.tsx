@@ -3,8 +3,12 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  ExternalLink,
   GitBranch,
+  Globe,
   GraduationCap,
+  Mail,
+  MapPin,
   Shield,
   Sparkles,
   Terminal,
@@ -12,7 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { appName } from '@/lib/shared';
+import { appName, author } from '@/lib/shared';
 
 const modules = [
   {
@@ -379,8 +383,92 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Author */}
+      <section id="penyusun" className="scroll-mt-20 border-t bg-fd-muted/20">
+        <div className="mx-auto max-w-6xl px-6 py-20">
+          <div className="grid gap-10 rounded-3xl border bg-fd-card p-8 shadow-sm sm:p-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-wider text-fd-primary">
+                Tentang Penyusun
+              </p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                {author.fullName}
+              </h2>
+              <p className="mt-1 text-sm font-medium text-fd-muted-foreground">
+                {author.role} · <span className="text-fd-foreground">{author.handle}</span>
+              </p>
+
+              <p className="mt-4 text-sm leading-relaxed text-fd-muted-foreground sm:text-base">
+                Lebih dari 10 tahun merancang dan membangun sistem skala produksi untuk enterprise,
+                pemerintahan, dan kampus—termasuk platform cloud berskala jutaan pengguna serta 9 tahun
+                mengajar rekayasa perangkat lunak di Banda Aceh. Aktif menyusun kurikulum terbuka
+                berbasis modul terstruktur agar materi teknis lebih mudah dipelajari dalam bahasa Indonesia.
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href={author.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-fd-primary px-4 py-2.5 text-sm font-semibold text-fd-primary-foreground transition hover:opacity-90"
+                >
+                  <Globe className="size-4" />
+                  Portofolio ({author.handle})
+                  <ExternalLink className="size-3.5" />
+                </a>
+                <a
+                  href={author.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl border bg-fd-background px-4 py-2.5 text-sm font-semibold transition hover:bg-fd-accent"
+                >
+                  GitHub
+                  <ExternalLink className="size-3.5" />
+                </a>
+                <a
+                  href={author.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl border bg-fd-background px-4 py-2.5 text-sm font-semibold transition hover:bg-fd-accent"
+                >
+                  LinkedIn
+                  <ExternalLink className="size-3.5" />
+                </a>
+                <a
+                  href={`mailto:${author.email}`}
+                  className="inline-flex items-center gap-2 rounded-xl border bg-fd-background px-4 py-2.5 text-sm font-semibold transition hover:bg-fd-accent"
+                >
+                  <Mail className="size-4" />
+                  Email
+                </a>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border bg-fd-muted/40 p-6">
+              <div className="flex items-center gap-2 text-xs font-medium text-fd-muted-foreground">
+                <MapPin className="size-3.5 text-fd-primary" />
+                {author.location}
+              </div>
+              <blockquote className="mt-4 border-l-2 border-fd-primary pl-4 text-sm italic leading-relaxed text-fd-foreground">
+                “Building course material that outlives the semester.”
+              </blockquote>
+              <dl className="mt-6 grid grid-cols-2 gap-4 border-t pt-5 text-sm">
+                <div>
+                  <dt className="text-xl font-bold tracking-tight text-fd-foreground">10+ thn</dt>
+                  <dd className="text-xs text-fd-muted-foreground">Sistem produksi</dd>
+                </div>
+                <div>
+                  <dt className="text-xl font-bold tracking-tight text-fd-foreground">9 thn</dt>
+                  <dd className="text-xs text-fd-muted-foreground">Mengajar &amp; ICT</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* CTA */}
-      <section className="mx-auto max-w-6xl px-6 pb-20">
+      <section className="mx-auto max-w-6xl px-6 py-20">
         <div className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-fd-card to-fd-muted/60 px-8 py-14 text-center">
           <div
             aria-hidden="true"
@@ -417,11 +505,22 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 text-sm text-fd-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Logo className="size-6" />
             <span className="font-medium text-fd-foreground">{appName}</span>
             <span aria-hidden="true">·</span>
-            <span>Panduan Rust bahasa Indonesia</span>
+            <span>
+              Disusun oleh{' '}
+              <a
+                href={author.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-fd-foreground underline underline-offset-2 hover:text-fd-primary"
+              >
+                {author.name}
+              </a>{' '}
+              ({author.handle})
+            </span>
           </div>
           <p className="max-w-xl text-xs leading-relaxed">
             Materi disusun ulang dan diterjemahkan ke bahasa Indonesia berdasarkan{' '}

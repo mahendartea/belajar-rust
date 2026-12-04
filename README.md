@@ -62,6 +62,15 @@ Isi materi di sini.
 
 Komponen yang dipakai di dokumentasi ini: `Callout`, `Cards`/`Card`, dan `Steps`/`Step`.
 
+## Penyusun
+
+Disusun oleh **Mahendar Dwi Payana, S.ST., M.T.** (`@mahendartea`) — Full Stack Developer,
+Software Architect & Educator di Banda Aceh, Indonesia.
+
+- Portofolio: [mahendartea.github.io](https://mahendartea.github.io/)
+- GitHub: [@mahendartea](https://github.com/mahendartea)
+- LinkedIn: [Mahendar Dwi Payana](https://www.linkedin.com/in/mahendar-dwi-payana-4ba1a076/)
+
 ## Lisensi materi
 
 Materi asli Comprehensive Rust © Google dan kontributornya, dilisensikan di bawah

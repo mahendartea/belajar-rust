@@ -1,9 +1,10 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
-import { appName } from './shared';
+import { appName, author } from './shared';
 import { Logo } from '@/components/logo';
 
 export function baseOptions(): BaseLayoutProps {
   return {
+    githubUrl: author.github,
     nav: {
       title: (
         <span className="flex items-center gap-2 font-semibold tracking-tight">
@@ -21,6 +22,10 @@ export function baseOptions(): BaseLayoutProps {
       {
         text: 'Kurikulum',
         url: '/#kurikulum',
+      },
+      {
+        text: 'Penyusun',
+        url: '/#penyusun',
       },
     ],
   };
