@@ -1,24 +1,19 @@
-import { useId, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
+import { cn } from '@/lib/cn';
 
-export function Logo({ className, ...props }: ComponentProps<'svg'>) {
-  const gradientId = useId();
-
+export function Logo({ className, style, ...props }: ComponentProps<'svg'>) {
   return (
     <svg
       viewBox="0 0 64 64"
       fill="none"
       aria-hidden="true"
-      className={className}
+      className={cn('rounded-[25%]', className)}
+      style={{
+        backgroundImage: 'linear-gradient(135deg, #F97316, #EA580C 55%, #B91C1C)',
+        ...style,
+      }}
       {...props}
     >
-      <defs>
-        <linearGradient id={gradientId} x1="4" y1="2" x2="60" y2="62" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#F97316" />
-          <stop offset="0.55" stopColor="#EA580C" />
-          <stop offset="1" stopColor="#B91C1C" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill={`url(#${gradientId})`} />
       <path
         d="M 27.83 11.01 L 28.74 6.21 L 35.26 6.21 L 36.17 11.01 L 43.89 14.21 L 47.94 11.46 L 52.54 16.06 L 49.79 20.11 L 52.99 27.83 L 57.79 28.74 L 57.79 35.26 L 52.99 36.17 L 49.79 43.89 L 52.54 47.94 L 47.94 52.54 L 43.89 49.79 L 36.17 52.99 L 35.26 57.79 L 28.74 57.79 L 27.83 52.99 L 20.11 49.79 L 16.06 52.54 L 11.46 47.94 L 14.21 43.89 L 11.01 36.17 L 6.21 35.26 L 6.21 28.74 L 11.01 27.83 L 14.21 20.11 L 11.46 16.06 L 16.06 11.46 L 20.11 14.21 Z M 49.00 32.00 A 17.00 17.00 0 1 0 15.00 32.00 A 17.00 17.00 0 1 0 49.00 32.00 Z"
         fill="white"

@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
+import { SupportTriggerButton } from '@/components/support-modal';
 import { appName, author } from '@/lib/shared';
 
 const modules = [
@@ -441,6 +442,7 @@ export default function HomePage() {
                   <Mail className="size-4" />
                   Email
                 </a>
+                <SupportTriggerButton variant="inline" />
               </div>
             </div>
 
@@ -505,22 +507,25 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 text-sm text-fd-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <Logo className="size-6" />
-            <span className="font-medium text-fd-foreground">{appName}</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Disusun oleh{' '}
-              <a
-                href={author.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-fd-foreground underline underline-offset-2 hover:text-fd-primary"
-              >
-                {author.name}
-              </a>{' '}
-              ({author.handle})
-            </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Logo className="size-6" />
+              <span className="font-medium text-fd-foreground">{appName}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Disusun oleh{' '}
+                <a
+                  href={author.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-fd-foreground underline underline-offset-2 hover:text-fd-primary"
+                >
+                  {author.name}
+                </a>{' '}
+                ({author.handle})
+              </span>
+            </div>
+            <SupportTriggerButton variant="footer" />
           </div>
           <p className="max-w-xl text-xs leading-relaxed">
             Materi disusun ulang dan diterjemahkan ke bahasa Indonesia berdasarkan{' '}

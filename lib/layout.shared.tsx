@@ -1,6 +1,7 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { appName, author } from './shared';
 import { Logo } from '@/components/logo';
+import { SupportTriggerButton } from '@/components/support-modal';
 
 export function baseOptions(): BaseLayoutProps {
   return {
@@ -26,6 +27,11 @@ export function baseOptions(): BaseLayoutProps {
       {
         text: 'Penyusun',
         url: '/#penyusun',
+      },
+      {
+        type: 'custom',
+        secondary: true,
+        children: <SupportTriggerButton variant="nav" />,
       },
     ],
   };

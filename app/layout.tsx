@@ -3,6 +3,7 @@ import './global.css';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { Metadata } from 'next';
 import { appName, author, siteDescription } from '@/lib/shared';
+import { SupportProvider } from '@/components/support-modal';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -51,7 +52,7 @@ export default function Layout({ children }: LayoutProps<'/'>) {
             },
           }}
         >
-          {children}
+          <SupportProvider>{children}</SupportProvider>
         </RootProvider>
       </body>
     </html>
